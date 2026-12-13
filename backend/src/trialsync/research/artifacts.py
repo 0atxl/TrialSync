@@ -430,7 +430,27 @@ class CohortArtifactService:
             views[representation] = {
                 key: point[key] for key in ("cluster_label", "is_noise", "x", "y")
             }
-        return {"run_id": run_id, **member, "representations": views}
+        try:
+            import pyarrow.parquet as parquet
+
+            table = parquet.read_table(  # type: ignore[no-untyped-call]
+                self._artifact_path(run_id, manifest, "patient_facts"),
+                filters=[("patient_snapshot_id", "=", member_id)],
+                columns=[
+                    "fact_type",
+                    "concept",
+                    "value",
+                    "unit",
+                    "assertion",
+                    "effective_date",
+                ],
+            )
+        except (ImportError, OSError, ValueError) as exc:
+            raise _degraded("The cohort member's recorded details could not be read.") from exc
+        facts = table.to_pylist()
+        if not facts:
+            raise _degraded("The cohort member has no recorded details in the sealed artifact.")
+        return {"run_id": run_id, **member, "facts": facts, "representations": views}
 
     def similarity(
         self,

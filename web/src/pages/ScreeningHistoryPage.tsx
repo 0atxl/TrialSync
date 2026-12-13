@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { apiRequest, type Screening, type ScreeningState } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { Pagination } from '../components/Pagination'
+import { formatDate } from '../utils/dates'
 import { stateLabel } from './screeningHelpers'
 
 const screeningStates: ScreeningState[] = ['potentially_eligible', 'likely_ineligible', 'needs_review']
@@ -98,7 +99,7 @@ export function ScreeningHistoryPage() {
     {error ? <div className="form-error" role="alert">{error} {error.includes('expired') && <button className="text-button" onClick={logout}>Sign in</button>}</div> : loading ? <div className="loading-state">Loading saved screenings…</div> : filtered.length === 0 ? <div className="empty-state"><h2>No matching screenings</h2><p>Adjust the filters or run a new screening.</p></div> : <>
       <section className="history-table" aria-label="Screening history">
         <div className="history-table-head" aria-hidden="true"><span>Patient and trial</span><span>Result</span><span>Criteria</span><span>Date</span><span /></div>
-        {paginated.map((item) => <article className="history-compact-row" key={item.id}><div><strong>{item.patient_snapshot?.display_name ?? 'Patient'}</strong><small>{item.trial_version?.title ?? 'Saved trial'}</small></div><span className={`state state-${item.overall_state}`}>{stateLabel(item.overall_state)}</span><span className="criterion-counts">{item.counts.pass_count} pass · {item.counts.fail_count} fail · {item.counts.unknown_count} unknown</span><time>{item.screening_date}</time><Link className="row-action" to={`/screenings/${item.id}`}>Review</Link></article>)}
+        {paginated.map((item) => <article className="history-compact-row" key={item.id}><div><strong>{item.patient_snapshot?.display_name ?? 'Unnamed patient'}</strong><small>{item.trial_version?.title ?? 'Untitled trial'}</small></div><span className={`state state-${item.overall_state}`}>{stateLabel(item.overall_state)}</span><span className="criterion-counts">{item.counts.pass_count} pass · {item.counts.fail_count} fail · {item.counts.unknown_count} unknown</span><time dateTime={item.screening_date}>{formatDate(item.screening_date)}</time><Link className="row-action" to={`/screenings/${item.id}`}>Review evidence</Link></article>)}
       </section>
       <Pagination currentPage={page} totalItems={filtered.length} pageSize={PAGE_SIZE} onPageChange={setPage} />
     </>}

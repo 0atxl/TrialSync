@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { apiRequest, type Patient, type Trial } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { StateMessage } from '../components/UiPrimitives'
 import { approvedVersions } from './screeningHelpers'
 
 export function NewScreeningPage() {
@@ -14,10 +15,14 @@ export function NewScreeningPage() {
   const [trials, setTrials] = useState<Trial[]>([])
   const [patientId, setPatientId] = useState('')
   const [versionId, setVersionId] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
+    setLoading(true)
+    setLoadError('')
     try {
       const [loadedPatients, loadedTrials] = await Promise.all([
         apiRequest<Patient[]>('/patients', {}, token),
@@ -32,7 +37,9 @@ export function NewScreeningPage() {
       )
       setVersionId(approvedVersions(loadedTrials)[0]?.version.id ?? '')
     } catch {
-      setError('Screening inputs could not be loaded.')
+      setLoadError('Screening inputs could not be loaded.')
+    } finally {
+      setLoading(false)
     }
   }, [requestedPatientId, token])
 
@@ -63,51 +70,52 @@ export function NewScreeningPage() {
     <section className="route-entry workspace-page narrow-page">
       <Link className="back-link" to="/screenings">← Screenings</Link>
       <header className="page-heading"><h1>New screening</h1></header>
-      <form className="screening-form" onSubmit={submit}>
-        <label>
-          Patient
-          <select
-            value={patientId}
-            onChange={(event) => setPatientId(event.target.value)}
-            required
+      {loading ? <StateMessage state="loading" title="Loading screening inputs…" /> : loadError ? (
+        <StateMessage state="error" title={loadError} action={<button className="secondary-button" type="button" onClick={() => void load()}>Retry</button>} />
+      ) : !patients.length || !versions.length ? (
+        <StateMessage state="empty" title="Screening needs a patient and trial">
+          <p>Add a patient and save trial criteria before screening. <Link to="/patients">Open patients</Link> or <Link to="/trials">open trials</Link>.</p>
+        </StateMessage>
+      ) : (
+        <form className="screening-form" onSubmit={submit}>
+          <label>
+            Patient
+            <select
+              value={patientId}
+              disabled={saving}
+              onChange={(event) => setPatientId(event.target.value)}
+              required
+            >
+              <option value="">Select a patient</option>
+              {patients.map((patient) => (
+                <option value={patient.id} key={patient.id}>{patient.display_name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Trial
+            <select
+              value={versionId}
+              disabled={saving}
+              onChange={(event) => setVersionId(event.target.value)}
+              required
+            >
+              <option value="">Select a trial</option>
+              {versions.map(({ trial, version }) => (
+                <option value={version.id} key={version.id}>{trial.title}</option>
+              ))}
+            </select>
+          </label>
+          {error ? <div className="form-error" role="alert">{error}</div> : null}
+          <button
+            className="primary-button"
+            disabled={saving || !patients.length || !versions.length}
+            type="submit"
           >
-            <option value="">Select a patient</option>
-            {patients.map((patient) => (
-              <option value={patient.id} key={patient.id}>{patient.display_name}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Trial
-          <select
-            value={versionId}
-            onChange={(event) => setVersionId(event.target.value)}
-            required
-          >
-            <option value="">Select a trial</option>
-            {versions.map(({ trial, version }) => (
-              <option value={version.id} key={version.id}>{trial.title}</option>
-            ))}
-          </select>
-        </label>
-        {!patients.length || !versions.length ? (
-          <div className="empty-state">
-            <p>
-              Add at least one patient and one trial with criteria.{' '}
-              <Link to="/patients">Open patients</Link> or{' '}
-              <Link to="/trials">open trials</Link>.
-            </p>
-          </div>
-        ) : null}
-        {error ? <div className="form-error" role="alert">{error}</div> : null}
-        <button
-          className="primary-button"
-          disabled={saving || !patients.length || !versions.length}
-          type="submit"
-        >
-          {saving ? 'Running screening…' : 'Run screening'}
-        </button>
-      </form>
+            {saving ? 'Running screening…' : 'Run screening'}
+          </button>
+        </form>
+      )}
     </section>
   )
 }

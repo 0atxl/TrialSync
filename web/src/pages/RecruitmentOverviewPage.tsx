@@ -10,6 +10,7 @@ import {
 import { useAuth } from '../auth/AuthContext'
 import { Pagination } from '../components/Pagination'
 import { ResearchNav } from '../components/ResearchNav'
+import { formatDate } from '../utils/dates'
 
 const statusOrder: DropoutWorkflowStatus[] = [
   'not_started',
@@ -98,7 +99,6 @@ export function RecruitmentOverviewPage() {
     <section className="route-entry workspace-page research-page dropout-page">
       <ResearchNav />
       <header className="page-heading research-page-heading"><h1>Dropout follow-up</h1></header>
-      <p className="research-boundary overview-boundary">Dropout estimates are separate from eligibility.</p>
 
       {error ? (
         <div className="form-error" role="alert">{error}<button className="text-button" type="button" onClick={() => { void load() }}>Retry</button></div>
@@ -149,7 +149,7 @@ export function RecruitmentOverviewPage() {
                     <span role="cell">{row.trial_title}</span>
                     <span role="cell" className={`dropout-state dropout-state-${row.workflow_status}`}>{statusLabels[row.workflow_status]}</span>
                     <span role="cell" className="dropout-estimate">{estimateLabel(row)}{row.estimate ? <small>by day {row.estimate.horizon_day}</small> : null}</span>
-                    <time role="cell" dateTime={row.updated_at}>{new Date(row.updated_at).toLocaleDateString()}</time>
+                    <time role="cell" dateTime={row.updated_at}>{formatDate(row.updated_at)}</time>
                     <span role="cell" className="dropout-row-action"><Link to={`/screenings/${row.screening_id}/dropout`}>{actionLabels[row.next_action]}</Link></span>
                   </div>
                 ))}

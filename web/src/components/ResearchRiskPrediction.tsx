@@ -35,7 +35,7 @@ function ScenarioChart({ scenarios }: { scenarios: RiskScenarioResponse }) {
   const thresholdY = y(scenarios.threshold)
 
   return <section className="scenario-panel" aria-labelledby="scenario-title">
-    <div><h3 id="scenario-title">If consecutive doses are missed</h3><p>Exact model results with every other value unchanged.</p></div>
+    <div><h3 id="scenario-title">Missed-dose model scenario</h3><p>Estimated change under these inputs, with every other recorded value unchanged. This is not a causal estimate.</p></div>
     <svg className="scenario-chart" viewBox="0 0 540 174" role="img" aria-label={scenarios.points.map((point) => `${point.additional_missed_doses ? `plus ${point.additional_missed_doses}` : 'current'}: ${(point.probability * 100).toFixed(1)} percent`).join(', ')}>
       <line className="scenario-axis" x1="42" y1="142" x2="498" y2="142" />
       <line className="scenario-threshold" x1="42" y1={thresholdY} x2="498" y2={thresholdY} />
@@ -65,7 +65,7 @@ function PredictionResult({ prediction, scenarios }: { prediction: RiskPredictio
         <p>Review marker {threshold.toFixed(1)}% · <b>{prediction.research_label.replaceAll('_', ' ')}</b></p>
       </div>
       <div className="contribution-panel">
-        <h3>Main factors</h3>
+        <h3>Factors influencing this estimate</h3>
         <ol>{prediction.top_contributions.slice(0, 4).map((item) => <li key={item.feature}><span><strong>{featureLabels[item.feature] ?? item.feature.replaceAll('_', ' ')}</strong><small>{displayFeatureValue(item.value)}</small></span><span className={`factor-direction contribution-${item.direction}`}>{factorDirection(item.direction)}</span></li>)}</ol>
       </div>
     </div>

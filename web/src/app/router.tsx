@@ -24,6 +24,7 @@ import { CatalogManagementPage } from '../pages/CatalogManagementPage'
 import { CohortAtlasPage } from '../pages/CohortAtlasPage'
 import { RecruitmentOverviewPage } from '../pages/RecruitmentOverviewPage'
 import { DropoutWorkflowPage } from '../pages/DropoutWorkflowPage'
+import { EligibilityRagPage } from '../pages/EligibilityRagPage'
 
 export const routes = [
   { path: '/login', element: <AuthPage mode="login" />, errorElement: <RouteErrorPage /> },
@@ -58,6 +59,7 @@ export const routes = [
           { path: 'research/recruitment', element: <Navigate to="/research/dropout" replace /> },
           { path: 'research/dropout', element: <RecruitmentOverviewPage /> },
           { path: 'research/cohorts', element: <CohortAtlasPage /> },
+          { path: 'research/eligibility', element: <EligibilityRagPage /> },
           { path: 'help', element: <HelpPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

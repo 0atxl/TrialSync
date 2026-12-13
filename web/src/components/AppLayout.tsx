@@ -62,8 +62,18 @@ export function AppLayout() {
         accountMenuRef.current?.removeAttribute('open')
       }
     }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && accountMenuRef.current?.open) {
+        accountMenuRef.current.open = false
+        accountMenuRef.current.querySelector('summary')?.focus()
+      }
+    }
     document.addEventListener('pointerdown', closeOnOutsidePointer)
-    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
   }, [])
 
   const closeAccountMenu = () => accountMenuRef.current?.removeAttribute('open')

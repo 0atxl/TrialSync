@@ -7,7 +7,7 @@ import type {
   PatientFactCatalogEntry,
   PatientFactGroup,
 } from '../api/client'
-import { todayIsoDate } from '../utils/dates'
+import { formatDate, todayIsoDate } from '../utils/dates'
 import { biologicalSexLabel } from '../utils/demographics'
 import {
   clinicalGroupLabels,
@@ -127,7 +127,7 @@ export function PatientDemographicsSection({
         </form>
       ) : (
         <dl className="demographics-summary">
-          <div><dt>Date of birth</dt><dd>{displayValue(patient.date_of_birth)}</dd></div>
+          <div><dt>Date of birth</dt><dd>{patient.date_of_birth ? formatDate(patient.date_of_birth) : displayValue(patient.date_of_birth)}</dd></div>
           <div><dt>Biological sex for screening</dt><dd>{biologicalSexLabel(patient.sex)}</dd></div>
         </dl>
       )}

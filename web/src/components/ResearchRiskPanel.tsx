@@ -90,7 +90,7 @@ export function ResearchRiskPanel({ screening, token }: { screening: Screening; 
 
   return <div className="research-detail-panel risk-workspace">
     {error ? <div className="form-error" role="alert">{error}</div> : null}
-    {context.status === 'unsupported_model_input' ? <div className="empty-state compact-empty"><h2>Dropout model not available for this condition</h2><p>{context.status_message ?? 'This trial condition is outside the current model scope.'}</p><p>The saved eligibility result is unchanged.</p></div> : context.status === 'unlinked' ? <EnrollmentSetup screening={screening} busy={busy} onSubmit={async (payload) => {
+    {context.status === 'unsupported_model_input' ? <div className="empty-state compact-empty"><h2>Dropout model not available for this condition</h2><p>{context.status_message ?? 'This trial condition is outside the current model scope.'}</p></div> : context.status === 'unlinked' ? <EnrollmentSetup screening={screening} busy={busy} onSubmit={async (payload) => {
       setBusy(true)
       setError('')
       try {

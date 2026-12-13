@@ -369,6 +369,38 @@ class PatientSnapshot(TimestampMixin, Base):
     screenings: Mapped[list[Screening]] = relationship(back_populates="patient_snapshot")
 
 
+class EligibilityRagRun(Base):
+    """Reproducible owner-scoped R7 retrieval and optional summary record."""
+
+    __tablename__ = "eligibility_rag_runs"
+    __table_args__ = (
+        CheckConstraint(
+            "citation_status IN ('validated', 'invalid', 'unavailable')",
+            name="ck_eligibility_rag_citation_status",
+        ),
+        Index("ix_eligibility_rag_runs_owner_created", "owner_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    patient_snapshot_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("patient_snapshots.id", ondelete="RESTRICT"), index=True
+    )
+    index_version: Mapped[str] = mapped_column(String(80))
+    corpus_checksum: Mapped[str] = mapped_column(String(64))
+    retriever_version: Mapped[str] = mapped_column(String(80))
+    candidates_json: Mapped[list[dict[str, object]]] = mapped_column(JSON)
+    summary_json: Mapped[list[dict[str, object]] | None] = mapped_column(JSON, nullable=True)
+    citation_status: Mapped[str] = mapped_column(String(16))
+    provider: Mapped[str] = mapped_column(String(40))
+    model_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    prompt_version: Mapped[str] = mapped_column(String(40))
+    provider_message: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ScreeningBatch(TimestampMixin, Base):
     __tablename__ = "screening_batches"
 

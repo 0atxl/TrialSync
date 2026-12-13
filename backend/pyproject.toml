@@ -13,6 +13,8 @@ dependencies = [
   "email-validator==2.2.0",
   "fastapi==0.139.0",
   "httpx==0.28.1",
+  "google-genai==2.19.0",
+  "langchain-core==1.6.0",
   "pillow==12.3.0",
   "pypdf==6.15.0",
   "psycopg[binary]==3.3.4",

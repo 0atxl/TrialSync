@@ -1,6 +1,6 @@
 # TrialSync
 
-TrialSync is an academic full-stack project for **Clinical Trial Patient Matching and Dropout Prediction**. It combines explainable patient–trial matching with an incremental research layer for fixed-horizon dropout-risk modelling, cohort intelligence, and RAG over trial eligibility criteria. The current core connects a deterministic `pass`, `fail`, and `unknown` eligibility engine to immutable patient snapshots, approved trial versions, transactional single/batch screening history, and an evidence-first screening workspace.
+TrialSync is an academic full-stack project for **Clinical Trial Patient Matching and Dropout Prediction**. It combines explainable patient–trial matching with an incremental research layer for fixed-horizon dropout-risk modelling, patient-profile grouping and similarity search, and assisted discovery over trial eligibility criteria. The current core connects a deterministic `pass`, `fail`, and `unknown` eligibility engine to immutable patient snapshots, approved trial versions, transactional single/batch screening history, and an evidence-first screening workspace.
 
 The deterministic matching result is the foundation. The research extension has completed the R3
 dataset, R4 offline model experiment, R5 model-serving backend and saved-screening frontend
@@ -131,6 +131,21 @@ cohort-context and exact similarity requests. The accepted V3.1 run remains seal
 regenerated for presentation changes. See
 [`docs/research-integration-contract.md`](docs/research-integration-contract.md) for the shared
 ingestion-to-research boundary. All research tools remain separate from deterministic eligibility.
+
+R7 adds deterministic LangChain lexical retrieval over owner-owned approved trial criteria and an
+optional Gemini 3.5 Flash-Lite structured summary. Every ranked trial is expanded to its complete ordered
+criteria set before generation, and application validation rejects unknown, missing, or cross-trial
+criterion citations. The workflow is available at `/research/eligibility`; retrieval remains usable
+when Gemini is disabled, invalid, rate-limited, or unavailable. See
+[`docs/r7-eligibility-rag.md`](docs/r7-eligibility-rag.md).
+The local Geminicon (`gemini-web-gateway`) endpoint can supply the same validated summary contract
+in standalone local mode, without a Chrome extension or browser authentication inside TrialSync.
+Provider timeouts bound the whole summary request, and unchanged owner-scoped requests reuse
+validated stored summaries. See the R7 guide for manual startup and Docker connectivity.
+
+The current selected provider is Google's direct Gemini API with `gemini-3.5-flash-lite`.
+A live fictional-patient request passed summary-schema and criterion-citation validation on
+2026-10-27. This path uses `GEMINI_API_KEY` and does not require Geminicon or a browser session.
 
 For completed milestones and remaining work, see [CHANGELOG.md](CHANGELOG.md).
 
@@ -507,8 +522,8 @@ the reviewed `dropout-xgboost-06-v1` pipeline) and R6 cohort similarity/DBSCAN p
 are integrated with platform-owned enrollments, longitudinal events, and saved-screening projections.
 See [`docs/r5-risk-backend.md`](docs/r5-risk-backend.md), [`docs/r6-cohort-analysis.md`](docs/r6-cohort-analysis.md),
 and [`docs/research-integration-contract.md`](docs/research-integration-contract.md). Research risk predictions
-never alter deterministic trial eligibility. Later eligibility-criteria RAG is not represented as a current
-product capability.
+never alter deterministic trial eligibility. R7 retrieval scores and Gemini prose are likewise
+research assistance only and cannot alter screening outcomes.
 
 This is an educational prototype, not a medical device, clinical decision system, or production hospital service.
 

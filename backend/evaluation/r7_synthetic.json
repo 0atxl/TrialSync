@@ -1,0 +1,28 @@
+{
+  "version": "r7-synthetic-evaluation-v2",
+  "notice": "Frozen fictional academic evaluation; not clinical validation.",
+  "criteria": [
+    {"trial_version_id": "tv-asthma", "criterion_id": "c-asthma-1", "kind": "inclusion", "order": 1, "text": "Adults aged 18 years or older with current asthma"},
+    {"trial_version_id": "tv-asthma", "criterion_id": "c-asthma-2", "kind": "exclusion", "order": 2, "text": "Current pregnancy excludes participation"},
+    {"trial_version_id": "tv-diabetes", "criterion_id": "c-diabetes-1", "kind": "inclusion", "order": 1, "text": "Adults with type 2 diabetes and elevated HbA1c"},
+    {"trial_version_id": "tv-diabetes", "criterion_id": "c-diabetes-2", "kind": "exclusion", "order": 2, "text": "Severe renal impairment excludes participation"},
+    {"trial_version_id": "tv-renal", "criterion_id": "c-renal-1", "kind": "inclusion", "order": 1, "text": "Adults with chronic kidney disease and reduced eGFR"},
+    {"trial_version_id": "tv-renal", "criterion_id": "c-renal-2", "kind": "exclusion", "order": 2, "text": "Dialysis treatment excludes participation"}
+  ],
+  "queries": [
+    {"id": "q-asthma", "text": "adult female current asthma pregnancy absent", "expected_trial_versions": ["tv-asthma"], "expected_criteria": ["c-asthma-1", "c-asthma-2"]},
+    {"id": "q-diabetes", "text": "adult type 2 diabetes HbA1c elevated renal impairment absent", "expected_trial_versions": ["tv-diabetes"], "expected_criteria": ["c-diabetes-1", "c-diabetes-2"]},
+    {"id": "q-renal", "text": "adult chronic kidney disease reduced eGFR not receiving dialysis", "expected_trial_versions": ["tv-renal"], "expected_criteria": ["c-renal-1", "c-renal-2"]},
+    {"id": "q-asthma-complete", "text": "asthma", "expected_trial_versions": ["tv-asthma"], "expected_criteria": ["c-asthma-1"]},
+    {"id": "q-multiple", "text": "asthma diabetes HbA1c", "expected_trial_versions": ["tv-asthma", "tv-diabetes"], "expected_criteria": ["c-asthma-1", "c-diabetes-1"]},
+    {"id": "q-unrelated", "text": "migraine", "expected_trial_versions": [], "expected_criteria": []},
+    {"id": "q-empty", "text": "", "expected_trial_versions": [], "expected_criteria": []}
+  ],
+  "summary_cases": [
+    {"id": "valid", "trial_version_id": "tv-asthma", "query": "asthma", "text": "The recorded asthma fact needs screening against the asthma criterion.", "criterion_ids": ["c-asthma-1"], "expected_valid": true},
+    {"id": "fabricated-citation", "trial_version_id": "tv-asthma", "query": "asthma", "text": "Unsupported citation.", "criterion_ids": ["made-up"], "expected_valid": false},
+    {"id": "cross-trial-citation", "trial_version_id": "tv-asthma", "query": "asthma", "text": "Wrong trial citation.", "criterion_ids": ["c-diabetes-1"], "expected_valid": false},
+    {"id": "empty-summary", "trial_version_id": "tv-asthma", "query": "asthma", "text": "", "criterion_ids": ["c-asthma-1"], "expected_valid": false},
+    {"id": "missing-citation", "trial_version_id": "tv-asthma", "query": "asthma", "text": "No cited evidence.", "criterion_ids": [], "expected_valid": false}
+  ]
+}

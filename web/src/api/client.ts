@@ -222,6 +222,56 @@ export type Screening = {
   evaluations: CriterionEvaluation[]
 }
 
+export type RagCriterion = {
+  trial_version_id: string
+  trial_id: string
+  trial_title: string
+  registry_id: string
+  criterion_id: string
+  kind: 'inclusion' | 'exclusion'
+  order: number
+  source_text: string
+  checksum: string
+  index_version: string
+  retrieval_score?: number
+}
+export type RagSummaryItem = { text: string; criterion_ids: string[] }
+export type RagCandidateSummary = {
+  trial_version_id: string
+  summary: string
+  summary_criterion_ids: string[]
+  matched_items: RagSummaryItem[]
+  conflicting_items: RagSummaryItem[]
+  missing_information_items: RagSummaryItem[]
+  model: string
+  prompt_version: string
+}
+export type RagCandidate = {
+  rank: number
+  trial_version_id: string
+  trial_id: string
+  trial_title: string
+  registry_id: string
+  retrieval_score: number
+  matched_criteria: RagCriterion[]
+  criteria: RagCriterion[]
+}
+export type EligibilityRagRun = {
+  id: string
+  patient_snapshot_id: string
+  index_version: string
+  corpus_checksum: string
+  retriever_version: string
+  candidates: RagCandidate[]
+  summaries: RagCandidateSummary[] | null
+  citation_status: 'validated' | 'invalid' | 'unavailable'
+  provider: string
+  model: string | null
+  prompt_version: string
+  provider_message: string | null
+  created_at: string
+}
+
 export type OverviewActivityPoint = { date: string; count: number }
 export type OverviewDropoutState = 'not_started' | 'information_needed' | 'ready' | 'predicted'
 export type OverviewAttentionKind =
@@ -515,6 +565,14 @@ export type CohortMemberDetail = {
   date_of_birth: string
   sex: string
   conditions: string[]
+  facts: Array<{
+    fact_type: 'condition' | 'medication' | 'observation' | 'demographic'
+    concept: string
+    value: string | null
+    unit: string | null
+    assertion: 'present' | 'absent' | 'unknown'
+    effective_date: string | null
+  }>
   representations: Record<ResearchRepresentation, {
     cluster_label: string | null
     is_noise: boolean

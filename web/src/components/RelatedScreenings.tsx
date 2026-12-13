@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 
 import type { Screening } from '../api/client'
 import { stateLabel } from '../pages/screeningHelpers'
+import { formatDate } from '../utils/dates'
 
 type RelatedScreeningsProps = {
   screenings: Screening[]
@@ -27,7 +28,7 @@ export function RelatedScreenings({ screenings, counterpart }: RelatedScreenings
                     ? screening.trial_version.title
                     : screening.patient_snapshot.display_name}
                 </strong>
-                <time dateTime={screening.screening_date}>{screening.screening_date}</time>
+                <time dateTime={screening.screening_date}>{formatDate(screening.screening_date)}</time>
               </div>
               <span className={`state state-${screening.overall_state}`}>
                 {stateLabel(screening.overall_state)}

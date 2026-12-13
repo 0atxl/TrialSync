@@ -211,22 +211,26 @@
 }
 
 .primary-button,
-.secondary-button {
+.secondary-button,
+.danger-button {
   display: inline-flex;
   min-height: 42px;
   align-items: center;
   justify-content: center;
+  gap: var(--space-2);
   padding: 10px 16px;
   border-radius: var(--radius-sm);
   font-weight: 750;
+  font-size: 13px;
+  line-height: 1.4;
   text-decoration: none;
   box-shadow: none;
   transition: transform var(--duration) var(--ease-out), background var(--duration) var(--ease-out), border-color var(--duration) var(--ease-out), box-shadow var(--duration) var(--ease-out);
 }
 .primary-button { border: 1px solid var(--brand); color: #fff; background: var(--brand); }
 .secondary-button { border: 1px solid var(--line); color: var(--brand-dark); background: var(--surface); }
-.primary-button:hover { background: var(--brand-dark); transform: translateY(-1px); box-shadow: 0 5px 12px rgba(18, 63, 71, .13); }
-.secondary-button:hover { border-color: #b9c4c9; background: #fafbfa; transform: translateY(-1px); }
+.primary-button:hover:not(:disabled) { background: var(--brand-dark); transform: translateY(-1px); box-shadow: 0 5px 12px rgba(18, 63, 71, .13); }
+.secondary-button:hover:not(:disabled) { border-color: #b9c4c9; background: var(--surface-tint); transform: translateY(-1px); }
 .primary-button:active,
 .secondary-button:active { transform: translateY(0); }
 
@@ -298,7 +302,11 @@
   justify-content: space-between;
   margin-bottom: 28px;
 }
-.compact-page-header h1 { margin: 0; font-size: clamp(28px, 3.5vw, 42px); }
+.compact-page-header h1 { margin: 0; font-size: clamp(26px, 3vw, 36px); line-height: 1.15; }
+.compact-page-header > div:first-child,
+.page-heading > div:first-child { min-width: 0; }
+.page-heading h1 { overflow-wrap: anywhere; line-height: 1.15; }
+.page-actions { flex-wrap: wrap; justify-content: flex-end; flex-shrink: 0; }
 .compact-page-header p { max-width: 660px; margin: 8px 0 0; color: var(--muted); line-height: 1.55; }
 .compact-back-link { display: inline-block; margin-bottom: 14px; color: var(--brand-dark); font-size: 12px; font-weight: 750; text-underline-offset: 3px; }
 .ui-toolbar { display: flex; gap: 10px; align-items: end; padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -306,6 +314,7 @@
 .ui-state h2 { margin: 0; font-size: 16px; }
 .ui-state p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .ui-state-error { border-color: rgba(159, 54, 61, .28); color: var(--danger); }
+.ui-state-error > svg { color: var(--danger); }
 .ui-state-action { margin-top: 12px; }
 .ui-state-spinner { animation: r5a-spin .8s linear infinite; }
 @keyframes r5a-spin { to { transform: rotate(360deg); } }

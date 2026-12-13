@@ -86,8 +86,8 @@ describe('saved-screening research tools', () => {
     renderTools()
     expect(await screen.findByText('Not started')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Dropout follow-up/i })).toHaveAttribute('href', '/screenings/screen-1/dropout')
-    expect(screen.getByRole('link', { name: /Cohort context/i })).toHaveAttribute('href', expect.stringContaining('tool=cohort'))
-    expect(screen.getByRole('link', { name: /Similar participants/i })).toHaveAttribute('href', expect.stringContaining('tool=similarity'))
+    expect(screen.getByRole('link', { name: /Cohort Atlas/i })).toHaveAttribute('href', '/research/cohorts?screening=screen-1&representation=patient_fact')
+    expect(screen.queryByText('Similar participants')).not.toBeInTheDocument()
   })
 
   it('saves sourced baseline values, then opens one aggregate form', async () => {
@@ -131,7 +131,8 @@ describe('saved-screening research tools', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Calculate estimate' }))
     await waitFor(() => expect(submitted).toEqual(summary))
     expect(await screen.findAllByText('51.6%')).toHaveLength(3)
-    expect(screen.getByText('If consecutive doses are missed')).toBeInTheDocument()
+    expect(screen.getByText('Missed-dose model scenario')).toBeInTheDocument()
+    expect(screen.getByText(/not a causal estimate/i)).toBeInTheDocument()
     expect(screen.getByText('56.0%')).toBeInTheDocument()
     expect(screen.getByText('2/8')).toBeInTheDocument()
     expect(screen.getByText('4/10')).toBeInTheDocument()

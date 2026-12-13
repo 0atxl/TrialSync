@@ -151,6 +151,20 @@ def test_cluster_service_returns_neutral_labels_and_noise(tmp_path: Path) -> Non
     assert result["display_projection_only"] is True
 
 
+def test_member_detail_exposes_recorded_facts_without_internal_fact_ids(tmp_path: Path) -> None:
+    service, run_id = _run_with_cluster_artifacts(tmp_path)
+    member_id = service.clusters(run_id, "patient_fact")["points"][0]["member_id"]
+
+    result = service.member(run_id, member_id)
+
+    assert result["facts"]
+    assert {"fact_type", "concept", "value", "unit", "assertion", "effective_date"} == set(
+        result["facts"][0]
+    )
+    assert "fact_id" not in result["facts"][0]
+    assert "patient_snapshot_id" not in result["facts"][0]
+
+
 def test_artifact_symlink_cannot_escape_the_run_directory(tmp_path: Path) -> None:
     service, run_id = _run_with_cluster_artifacts(tmp_path)
     run_directory = service.root / run_id

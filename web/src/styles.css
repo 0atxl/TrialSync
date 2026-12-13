@@ -6,6 +6,7 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --ink: #1d2a2e;
+  --ink-soft: #465457;
   --muted: #637176;
   --line: #d8dfdc;
   --surface: #ffffff;
@@ -75,7 +76,7 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid rgba(13, 107, 99, 0.35);
+  outline: 3px solid var(--brand);
   outline-offset: 3px;
 }
 
@@ -236,7 +237,6 @@ input:focus,
 select:focus,
 textarea:focus {
   border-color: var(--brand);
-  outline: 0;
   box-shadow: 0 0 0 3px rgba(13, 107, 99, 0.12);
 }
 

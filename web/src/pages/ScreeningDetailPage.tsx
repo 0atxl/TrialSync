@@ -8,6 +8,7 @@ import { ScreeningChatPanel } from '../components/ScreeningChatPanel'
 import { ScreeningEvidence } from '../components/ScreeningEvidence'
 import { useToast } from '../components/ToastProvider'
 import { TechnicalDetails } from '../components/UiPrimitives'
+import { formatDate } from '../utils/dates'
 import { isConfigurationReason, stateLabel } from './screeningHelpers'
 
 function safeFilename(value: string) {
@@ -98,7 +99,7 @@ export function ScreeningDetailPage() {
       <header className="page-heading screening-record-heading">
         <div>
           <h1>{screening.patient_snapshot.display_name}</h1>
-          <p>{screening.trial_version.title}</p>
+          <p>Screened against {screening.trial_version.title}</p>
         </div>
         <button
           className="secondary-button"
@@ -119,7 +120,7 @@ export function ScreeningDetailPage() {
           >
             {stateLabel(screening.overall_state)}
           </h2>
-          <time dateTime={screening.screening_date}>Screened {screening.screening_date}</time>
+          <time dateTime={screening.screening_date}>Screened {formatDate(screening.screening_date)}</time>
         </div>
         <div className="counts" aria-label="Criterion counts">
           <span><strong>{screening.counts.pass_count}</strong> satisfied</span>
@@ -148,7 +149,7 @@ export function ScreeningDetailPage() {
 
       <TechnicalDetails>
         <dl className="technical-details-list">
-          <div><dt>Screening date</dt><dd>{screening.screening_date}</dd></div>
+          <div><dt>Screening date</dt><dd>{formatDate(screening.screening_date)}</dd></div>
           <div><dt>Eligibility engine</dt><dd>{screening.engine_version}</dd></div>
           <div><dt>Rule format</dt><dd>{screening.dsl_version}</dd></div>
           <div><dt>Terminology</dt><dd>{screening.terminology_version}</dd></div>

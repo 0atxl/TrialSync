@@ -1,0 +1,20 @@
+{
+  "complete_criteria_expansion_coverage": 1.0,
+  "criterion_recall": 1.0,
+  "dataset_notice": "Frozen fictional academic evaluation; not clinical validation.",
+  "evaluation_version": "r7-synthetic-evaluation-v2",
+  "fixture_citation_validity_rate": 0.3333333333333333,
+  "fixture_schema_validity_rate": 0.6,
+  "generation_grounding_note": "Not measured by offline contract fixtures.",
+  "grounded_claim_precision": null,
+  "mean_reciprocal_rank": 1.0,
+  "no_match_accuracy": 1.0,
+  "query_count": 7,
+  "retrieval_determinism_rate": 1.0,
+  "retriever_version": "r7-lexical-bm25-v2",
+  "summary_contract_accuracy": 1.0,
+  "summary_contract_case_count": 5,
+  "summary_evaluation_source": "Authored contract fixtures, not live generation.",
+  "trial_recall_at_2": 1.0,
+  "unsupported_claim_count": null
+}

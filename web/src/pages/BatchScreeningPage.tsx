@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { apiRequest, type Patient, type Trial } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
+import { StateMessage } from '../components/UiPrimitives'
 
 const PATIENT_LIMIT = 50
 const TRIAL_LIMIT = 10
@@ -15,10 +16,14 @@ export function BatchScreeningPage() {
   const [trials, setTrials] = useState<Trial[]>([])
   const [patientIds, setPatientIds] = useState<string[]>([])
   const [versionIds, setVersionIds] = useState<string[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async () => {
+    setLoading(true)
+    setLoadError('')
     try {
       const [records, protocols] = await Promise.all([
         apiRequest<Patient[]>('/patients', {}, token),
@@ -28,7 +33,9 @@ export function BatchScreeningPage() {
       setTrials(protocols)
       setError('')
     } catch {
-      setError('Batch screening inputs could not be loaded.')
+      setLoadError('Batch screening inputs could not be loaded.')
+    } finally {
+      setLoading(false)
     }
   }, [token])
 
@@ -68,43 +75,47 @@ export function BatchScreeningPage() {
       <header className="page-heading">
         <h1>Batch screening</h1>
       </header>
-      <form onSubmit={submit}>
-        <div className="batch-picker">
-          <fieldset>
-            <legend>Patients</legend>
-            {patients.length ? patients.map((patient) => (
-              <label className="check-row" key={patient.id}>
-                <input type="checkbox" checked={patientIds.includes(patient.id)} onChange={() => toggle(patient.id, patientIds, setPatientIds)} />
-                <span><strong>{patient.display_name}</strong><small>{patient.facts.length} clinical detail{patient.facts.length === 1 ? '' : 's'}</small></span>
-              </label>
-            )) : <div className="empty-state"><p>Add a patient before running a batch.</p></div>}
-          </fieldset>
-          <fieldset>
-            <legend>Trials</legend>
-            {trials.length ? trials.flatMap((trial) => {
-              const current = trial.versions.filter((version) => version.status === 'approved').at(-1)
-              if (!current) return [(
-                <label className="check-row check-row-disabled" key={trial.id}>
-                  <input type="checkbox" disabled />
-                  <span><strong>{trial.title}</strong><small>Save criteria to enable screening</small></span>
+      {loading ? <StateMessage state="loading" title="Loading batch inputs…" /> : loadError ? (
+        <StateMessage state="error" title={loadError} action={<button className="secondary-button" type="button" onClick={() => void load()}>Retry</button>} />
+      ) : (
+        <form onSubmit={submit}>
+          <div className="batch-picker">
+            <fieldset disabled={saving}>
+              <legend>Patients</legend>
+              {patients.length ? patients.map((patient) => (
+                <label className="check-row" key={patient.id}>
+                  <input type="checkbox" checked={patientIds.includes(patient.id)} onChange={() => toggle(patient.id, patientIds, setPatientIds)} />
+                  <span><strong>{patient.display_name}</strong><small>{patient.facts.length} clinical detail{patient.facts.length === 1 ? '' : 's'}</small></span>
                 </label>
-              )]
-              return [(
-                <label className="check-row" key={current.id}>
-                  <input type="checkbox" checked={versionIds.includes(current.id)} onChange={() => toggle(current.id, versionIds, setVersionIds)} />
-                  <span><strong>{trial.title}</strong><small>{current.criteria.length} criteria</small></span>
-                </label>
-              )]
-            }) : <div className="empty-state"><p>Add a trial and save its criteria before running a batch.</p></div>}
-          </fieldset>
-        </div>
-        <div className={`pair-preview ${pairCount > PAIR_LIMIT ? 'pair-warning' : ''}`}>
-          <strong>{pairCount} screening pair{pairCount === 1 ? '' : 's'}</strong>
-          <span>Limit: {PATIENT_LIMIT} patients × {TRIAL_LIMIT} trials, up to {PAIR_LIMIT} pairs.</span>
-        </div>
-        {error && <div className="form-error" role="alert">{error}</div>}
-        <button className="primary-button" disabled={blocked || saving} type="submit">{saving ? 'Running batch…' : 'Run batch screening'}</button>
-      </form>
+              )) : <div className="empty-state"><p>Add a patient before running a batch.</p></div>}
+            </fieldset>
+            <fieldset disabled={saving}>
+              <legend>Trials</legend>
+              {trials.length ? trials.flatMap((trial) => {
+                const current = trial.versions.filter((version) => version.status === 'approved').at(-1)
+                if (!current) return [(
+                  <label className="check-row check-row-disabled" key={trial.id}>
+                    <input type="checkbox" disabled />
+                    <span><strong>{trial.title}</strong><small>Save criteria to enable screening</small></span>
+                  </label>
+                )]
+                return [(
+                  <label className="check-row" key={current.id}>
+                    <input type="checkbox" checked={versionIds.includes(current.id)} onChange={() => toggle(current.id, versionIds, setVersionIds)} />
+                    <span><strong>{trial.title}</strong><small>{current.criteria.length} criteria</small></span>
+                  </label>
+                )]
+              }) : <div className="empty-state"><p>Add a trial and save its criteria before running a batch.</p></div>}
+            </fieldset>
+          </div>
+          <div className={`pair-preview ${pairCount > PAIR_LIMIT ? 'pair-warning' : ''}`}>
+            <strong>{pairCount} screening pair{pairCount === 1 ? '' : 's'}</strong>
+            <span>Limit: {PATIENT_LIMIT} patients × {TRIAL_LIMIT} trials, up to {PAIR_LIMIT} pairs.</span>
+          </div>
+          {error && <div className="form-error" role="alert">{error}</div>}
+          <button className="primary-button" disabled={blocked || saving} type="submit">{saving ? 'Running batch…' : 'Run batch screening'}</button>
+        </form>
+      )}
     </section>
   )
 }

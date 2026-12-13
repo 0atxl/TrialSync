@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import { apiRequest, type Trial } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { Pagination } from '../components/Pagination'
+import { StateMessage } from '../components/UiPrimitives'
+import { formatDate } from '../utils/dates'
 
 const PAGE_SIZE = 10
 
@@ -63,17 +65,16 @@ export function TrialsPage() {
             placeholder="Trial title or condition"
           />
         </label>
-        <span>{filtered.length} of {trials.length}</span>
+        <span>{loading ? 'Loading…' : error ? 'Unavailable' : `${filtered.length} of ${trials.length}`}</span>
       </div>
-      {error ? (
-        <div className="form-error" role="alert">{error}</div>
-      ) : loading ? (
-        <div className="loading-state">Loading trials…</div>
+      {loading ? (
+        <StateMessage state="loading" title="Loading trials…" />
+      ) : error ? (
+        <StateMessage state="error" title={error} action={<button className="secondary-button" type="button" onClick={() => void load()}>Retry</button>} />
       ) : filtered.length === 0 ? (
-        <div className="empty-state">
-          <h2>{trials.length ? 'No matching trials' : 'No trials yet'}</h2>
+        <StateMessage state="empty" title={trials.length ? 'No matching trials' : 'No trials yet'}>
           <p>{trials.length ? 'Try another title or condition.' : 'Add a trial to begin.'}</p>
-        </div>
+        </StateMessage>
       ) : (
         <>
           <div className="record-table">
@@ -87,10 +88,10 @@ export function TrialsPage() {
                 .at(-1)
               return (
                 <article className="record-table-row" key={trial.id}>
-                  <div><strong>{trial.title}</strong></div>
+                  <div><strong>{trial.title}</strong><small>{trial.registry_id}{trial.updated_at ? ` · Updated ${formatDate(trial.updated_at)}` : ' · Saved protocol'}</small></div>
                   <span>{trial.condition}{trial.phase ? ` · ${trial.phase}` : ''}</span>
                   <span className="tabular">{draft?.criteria.length ?? approved?.criteria.length ?? 0}</span>
-                  <Link to={`/trials/${trial.id}`}>Open</Link>
+                  <Link to={`/trials/${trial.id}`} aria-label={`Open ${trial.title}`}>Open</Link>
                 </article>
               )
             })}

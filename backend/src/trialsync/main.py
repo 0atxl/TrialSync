@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from trialsync.api.auth import router as auth_router
 from trialsync.api.clinical_concepts import router as clinical_concepts_router
+from trialsync.api.eligibility_rag import router as eligibility_rag_router
 from trialsync.api.errors import install_error_handlers
 from trialsync.api.health import router as health_router
 from trialsync.api.imports import router as imports_router
@@ -20,6 +21,7 @@ from trialsync.config import Settings, get_settings
 from trialsync.nlp.chat import build_chat_provider
 from trialsync.nlp.extraction import build_extractor
 from trialsync.research.artifacts import CohortArtifactService
+from trialsync.research.eligibility_rag import EligibilityRagService, build_eligibility_rag_provider
 from trialsync.research.risk import RiskArtifactService
 from trialsync.terminology.suggestions import build_terminology_suggestion_service
 
@@ -45,6 +47,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         resolved_settings.research_risk_artifact_root,
         resolved_settings.research_risk_active_model,
     )
+    app.state.eligibility_rag = EligibilityRagService(
+        build_eligibility_rag_provider(resolved_settings),
+        retrieval_top_k=resolved_settings.eligibility_rag_retrieval_top_k,
+        max_candidates=resolved_settings.eligibility_rag_max_candidates,
+        max_context_chars=resolved_settings.eligibility_rag_max_context_chars,
+    )
+
     if resolved_settings.cors_origins:
         app.add_middleware(
             CORSMiddleware,
@@ -67,4 +76,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(overview_router)
     app.include_router(research_cohorts_router)
     app.include_router(research_risk_router)
+    app.include_router(eligibility_rag_router)
     return app

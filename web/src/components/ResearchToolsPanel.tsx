@@ -1,4 +1,4 @@
-import { Activity, Network, UsersRound } from 'lucide-react'
+import { Activity, Network } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -63,13 +63,9 @@ export function ResearchToolsPanel({ screening, token }: { screening: Screening;
         <Activity aria-hidden="true" size={19} />
         <span><strong>Dropout follow-up</strong><small>{dropoutStatus}</small></span>
       </span>}
-      <Link className="research-action" to={`/research/cohorts?screening=${screening.id}&representation=patient_fact&tool=cohort`}>
+      <Link className="research-action" to={`/research/cohorts?screening=${screening.id}&representation=patient_fact`}>
         <Network aria-hidden="true" size={19} />
-        <span><strong>Cohort context</strong><small>Open in Cohort Atlas</small></span>
-      </Link>
-      <Link className="research-action" to={`/research/cohorts?screening=${screening.id}&representation=patient_fact&tool=similarity`}>
-        <UsersRound aria-hidden="true" size={19} />
-        <span><strong>Similar participants</strong><small>Compare in Cohort Atlas</small></span>
+        <span><strong>Cohort Atlas</strong><small>Explore this patient and similar records</small></span>
       </Link>
     </div>
   </section>

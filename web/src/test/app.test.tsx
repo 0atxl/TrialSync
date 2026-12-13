@@ -311,6 +311,12 @@ describe('TrialSync Phase 5 screening workflow', () => {
     expect(menu).not.toHaveAttribute('open')
 
     await userEvent.click(summary)
+    await userEvent.tab()
+    await userEvent.keyboard('{Escape}')
+    expect(menu).not.toHaveAttribute('open')
+    expect(summary).toHaveFocus()
+
+    await userEvent.click(summary)
     await userEvent.click(screen.getByRole('link', { name: 'Catalog administration' }))
     expect(menu).not.toHaveAttribute('open')
   })
@@ -424,8 +430,9 @@ describe('TrialSync Phase 5 screening workflow', () => {
     authenticate()
     renderRoute('/help')
     expect(screen.getByRole('heading', { name: 'Help' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Result assistant' })).toBeInTheDocument()
-    expect(screen.getByText(/Enter sends a question/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Run and understand screening' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Use each research result for its intended task' })).toBeInTheDocument()
+    expect(screen.getByText(/not clinically validated/i)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Open API docs' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Help' })).toHaveAttribute('aria-current', 'page')
   })
@@ -498,18 +505,59 @@ describe('TrialSync Phase 5 screening workflow', () => {
     })
   })
 
+  it.each([
+    ['/patients', 'Loading patients…', 'Patients could not be loaded.'],
+    ['/trials', 'Loading trials…', 'Trials could not be loaded.'],
+    ['/screenings/new', 'Loading screening inputs…', 'Screening inputs could not be loaded.'],
+    ['/batches/new', 'Loading batch inputs…', 'Batch screening inputs could not be loaded.'],
+  ])('keeps loading and failed records distinct from empty data on %s and retries', async (path, loading, error) => {
+    authenticate()
+    const fetchMock = vi.fn((input: string) => Promise.resolve(json(
+      input.endsWith('/patients') ? [patient] : [trial],
+    )))
+    fetchMock.mockImplementation(() => Promise.resolve(json({}, 503)))
+    vi.stubGlobal('fetch', fetchMock)
+    renderRoute(path)
+    expect(screen.getByRole('status')).toHaveTextContent(loading)
+    expect(screen.queryByText(/No .* yet|Add a patient before|Screening needs a patient/)).not.toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(error)
+    expect(screen.queryByRole('button', { name: /Run .*screening/ })).not.toBeInTheDocument()
+
+    fetchMock.mockImplementation((input: string) => Promise.resolve(json(
+      input.endsWith('/patients') ? [patient] : [trial],
+    )))
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    await screen.findByText(path === '/trials' ? trial.title : patient.display_name)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('shows missing screening inputs only after a successful empty response', async () => {
+    authenticate()
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json([]))))
+    renderRoute('/screenings/new')
+    expect(await screen.findByRole('heading', { name: 'Screening needs a patient and trial' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open patients' })).toHaveAttribute('href', '/patients')
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('loads approved inputs and submits a patient/trial pair', async () => {
     authenticate()
+    let finishScreening: (response: Response) => void = () => { throw new Error('Screening was not requested') }
     const fetchMock = vi.fn((input: string, options?: RequestInit) => {
       if (input.endsWith('/patients')) return Promise.resolve(json([patient]))
       if (input.endsWith('/trials')) return Promise.resolve(json([trial]))
-      if (input.endsWith('/screenings') && options?.method === 'POST') return Promise.resolve(json(screening, 201))
+      if (input.endsWith('/screenings') && options?.method === 'POST') return new Promise<Response>((resolve) => { finishScreening = resolve })
       return Promise.resolve(json(screening))
     })
     vi.stubGlobal('fetch', fetchMock)
     renderRoute('/screenings/new')
     const submit = await screen.findByRole('button', { name: 'Run screening' })
     await userEvent.click(submit)
+    expect(screen.getByRole('button', { name: 'Running screening…' })).toBeDisabled()
+    expect(screen.getByRole('combobox', { name: 'Patient' })).toBeDisabled()
+    expect(screen.getByRole('combobox', { name: 'Trial' })).toBeDisabled()
+    finishScreening(json(screening, 201))
     expect(await screen.findByRole('heading', { name: 'needs review' })).toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(true)
   })
@@ -805,12 +853,13 @@ describe('TrialSync Phase 5 screening workflow', () => {
 
   it('calculates batch pairs from multi-select inputs and submits the selected IDs', async () => {
     authenticate()
+    let finishBatch: (response: Response) => void = () => { throw new Error('Batch was not requested') }
     const unscreened = { ...patient, id: 'p2', external_id: 'SYN-002', display_name: 'Synthetic Unscreened' }
     const draftTrial = { ...trial, id: 't2', registry_id: 'SYN-DRAFT', title: 'Draft-only study', versions: [{ ...trial.versions[0], id: 'v2', status: 'draft' }] }
     const fetchMock = vi.fn((input: string, options?: RequestInit) => {
       if (input.endsWith('/patients')) return Promise.resolve(json([patient, unscreened]))
       if (input.endsWith('/trials')) return Promise.resolve(json([trial, draftTrial]))
-      if (input.endsWith('/screening-batches') && options?.method === 'POST') return Promise.resolve(json({ id: 'batch-1' }, 201))
+      if (input.endsWith('/screening-batches') && options?.method === 'POST') return new Promise<Response>((resolve) => { finishBatch = resolve })
       return Promise.resolve(json({ ...batch, id: 'batch-1' }))
     })
     vi.stubGlobal('fetch', fetchMock)
@@ -822,6 +871,10 @@ describe('TrialSync Phase 5 screening workflow', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /Synthetic age study/i }))
     expect(screen.getByText('1 screening pair')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Run batch screening' }))
+    expect(screen.getByRole('button', { name: 'Running batch…' })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /Synthetic Unscreened/i })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: /Synthetic age study/i })).toBeDisabled()
+    finishBatch(json({ id: 'batch-1' }, 201))
     await waitFor(() => expect(fetchMock.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(true))
     const request = fetchMock.mock.calls.find(([, options]) => options?.method === 'POST')
     expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({ patient_ids: ['p2'], trial_version_ids: ['v1'] })
@@ -1767,7 +1820,7 @@ describe('TrialSync Phase 5 screening workflow', () => {
     expect(await screen.findByRole('heading', { name: 'Patients' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Discard unsaved changes?' })).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('link', { name: 'Open' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Open Synthetic Ada' }))
     await screen.findByRole('heading', { name: 'Synthetic Ada' })
     await userEvent.click(screen.getByRole('button', { name: 'Edit demographics' }))
     const reopenedName = screen.getByRole('textbox', { name: 'Display name' })

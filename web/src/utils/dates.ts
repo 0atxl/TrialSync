@@ -8,3 +8,13 @@ export function todayIsoDate(now = new Date()) {
 export function isFutureIsoDate(value: string, today = todayIsoDate()) {
   return value !== '' && value > today
 }
+
+export function formatDate(value: string) {
+  const date = new Date(value.length === 10 ? `${value}T00:00:00Z` : value)
+  return new Intl.DateTimeFormat('en', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date)
+}

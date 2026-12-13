@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom'
 import { apiRequest, type Patient } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { Pagination } from '../components/Pagination'
+import { StateMessage } from '../components/UiPrimitives'
+import { formatDate } from '../utils/dates'
 
 const PAGE_SIZE = 10
 
@@ -63,17 +65,16 @@ export function PatientsPage() {
             placeholder="Patient name"
           />
         </label>
-        <span>{filtered.length} of {patients.length}</span>
+        <span>{loading ? 'Loading…' : error ? 'Unavailable' : `${filtered.length} of ${patients.length}`}</span>
       </div>
-      {error ? (
-        <div className="form-error" role="alert">{error}</div>
-      ) : loading ? (
-        <div className="loading-state">Loading patients…</div>
+      {loading ? (
+        <StateMessage state="loading" title="Loading patients…" />
+      ) : error ? (
+        <StateMessage state="error" title={error} action={<button className="secondary-button" type="button" onClick={() => void load()}>Retry</button>} />
       ) : filtered.length === 0 ? (
-        <div className="empty-state">
-          <h2>{patients.length ? 'No matching patients' : 'No patients yet'}</h2>
+        <StateMessage state="empty" title={patients.length ? 'No matching patients' : 'No patients yet'}>
           <p>{patients.length ? 'Try another name.' : 'Add a patient to begin.'}</p>
-        </div>
+        </StateMessage>
       ) : (
         <>
           <div className="record-table">
@@ -85,10 +86,10 @@ export function PatientsPage() {
                 <div><strong>{patient.display_name}</strong></div>
                 <span>
                   {patient.sex || 'Not specified'}
-                  {patient.date_of_birth ? ` · born ${patient.date_of_birth}` : ''}
+                  {patient.date_of_birth ? ` · born ${formatDate(patient.date_of_birth)}` : ''}
                 </span>
                 <span className="tabular">{patient.facts.length}</span>
-                <Link to={`/patients/${patient.id}`}>Open</Link>
+                <Link to={`/patients/${patient.id}`} aria-label={`Open ${patient.display_name}`}>Open</Link>
               </article>
             ))}
           </div>

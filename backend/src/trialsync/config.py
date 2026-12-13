@@ -32,15 +32,9 @@ class Settings(BaseSettings):
     groq_model: str = Field(default="openai/gpt-oss-20b", min_length=1, max_length=120)
     extraction_provider: Literal["auto", "rule_based", "groq", "disabled"] = "groq"
     screening_chat_provider: Literal["auto", "canonical", "groq", "disabled"] = "auto"
-    eligibility_rag_provider: Literal["gemini", "gemini_web_gateway", "disabled"] = "disabled"
+    eligibility_rag_provider: Literal["gemini", "disabled"] = "disabled"
     gemini_api_key: SecretStr = Field(default=SecretStr(""), validation_alias="GEMINI_API_KEY")
     gemini_model: str = Field(default="gemini-3.5-flash-lite", min_length=1, max_length=120)
-    gemini_web_gateway_url: str = Field(
-        default="http://127.0.0.1:8765/v1/chat/completions",
-        pattern=r"^https?://",
-        max_length=500,
-    )
-    gemini_web_gateway_timeout_seconds: float = Field(default=180.0, ge=1.0, le=240.0)
     eligibility_rag_retrieval_top_k: int = Field(default=20, ge=1, le=100)
     eligibility_rag_max_candidates: int = Field(default=5, ge=1, le=10)
     eligibility_rag_max_context_chars: int = Field(default=30_000, ge=2_000, le=100_000)

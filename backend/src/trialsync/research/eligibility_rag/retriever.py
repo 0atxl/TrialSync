@@ -9,7 +9,7 @@ from langchain_core.retrievers import BaseRetriever
 from pydantic import ConfigDict, Field
 
 TOKEN_PATTERN = re.compile(r"[a-z0-9]+")
-RETRIEVER_VERSION = "r7-lexical-bm25-v2"
+RETRIEVER_VERSION = "r7-lexical-bm25-v3"
 INDEX_VERSION = "r7-approved-criteria-v1"
 
 

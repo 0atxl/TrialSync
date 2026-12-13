@@ -68,14 +68,14 @@
 [data-theme='dark'] .auth-form { background: var(--dark-surface-1); }
 
 /* Older light-only panels mapped onto the three surface levels. */
-[data-theme='dark'] :is(.ui-state, .inline-form, .fact-form, .creation-form, .ingestion-stage, .demographics-panel, .clinical-details-panel, .clinical-detail-group, .trial-criteria-workspace, .trial-criterion-group, .batch-picker fieldset, .chat-panel, .chat-message, .research-tools, .research-detail-panel, .day30-summary-form, .risk-gauge, .scenario-panel, .dropout-summary-grid > section, .atlas-map-panel, .atlas-inspector, .source-pane, .catalog-inline-search, .imported-source-pages section, .overview-section, .evaluation-section, .loading-state, .empty-state, .route-state) {
+[data-theme='dark'] :is(.ui-state, .inline-form, .fact-form, .creation-form, .ingestion-stage, .demographics-panel, .clinical-details-panel, .clinical-detail-group, .trial-criteria-workspace, .trial-criterion-group, .batch-picker fieldset, .chat-panel, .chat-message, .research-tools, .research-detail-panel, .day30-summary-form, .risk-gauge, .scenario-panel, .dropout-summary-grid > section, .atlas-map-panel, .atlas-inspector, .source-pane, .catalog-inline-search, .imported-source-pages section, .overview-section, .loading-state, .empty-state, .route-state) {
   color: var(--dark-text-body); border-color: var(--dark-border); background: var(--dark-surface-1); box-shadow: none;
 }
 [data-theme='dark'] .ui-state-error { border-color: var(--danger); }
-[data-theme='dark'] :is(.evaluation-callout, .chat-panel-head, .clinical-detail-group > header, .trial-criterion-group > header, .immutable-prefill, .prediction-region, .selected-catalog-detail, .inline-detail-editor, .draft-banner, .change-summary, .detail-consistency-hint, .document-drop-field, .matrix th) {
+[data-theme='dark'] :is(.chat-panel-head, .clinical-detail-group > header, .trial-criterion-group > header, .immutable-prefill, .prediction-region, .selected-catalog-detail, .inline-detail-editor, .draft-banner, .change-summary, .detail-consistency-hint, .document-drop-field, .matrix th) {
   color: var(--dark-text-body); border-color: var(--dark-border); background: var(--dark-surface-2); box-shadow: none;
 }
-[data-theme='dark'] :is(.research-notice, .research-subnav, .source-note q, .unsupported-detail-guidance, .trial-draft-empty, .unsupported-detail-entry, .check-row-disabled, .evaluation-limits, .evaluation-stamp, .data-boundary) {
+[data-theme='dark'] :is(.research-notice, .research-subnav, .source-note q, .unsupported-detail-guidance, .trial-draft-empty, .unsupported-detail-entry, .check-row-disabled, .data-boundary) {
   color: var(--dark-text-muted); border-color: var(--dark-border); background: var(--dark-surface-3);
 }
 [data-theme='dark'] :is(.record-table-row, .history-compact-row, .atlas-member-table > button) { color: var(--dark-text-body); }

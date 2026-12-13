@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 from pypdf import PdfReader
+from pypdf import __version__ as pypdf_version
 from pypdf.errors import PdfReadError
 
 MAX_TEXT_BYTES = 1_000_000
@@ -72,7 +73,7 @@ def extract_pdf_input(content: bytes) -> ExtractedInput:
             f"PDF import is limited to {MAX_PDF_PAGES} pages.",
         )
 
-    extracted = _compose_pdf_input(raw_pages, extractor="pypdf-6.14.2")
+    extracted = _compose_pdf_input(raw_pages, extractor=f"pypdf-{pypdf_version}")
     if _has_usable_text(extracted.text, extracted.quality):
         return extracted
 
@@ -216,7 +217,7 @@ def extract_patient_candidates(extracted: ExtractedInput) -> tuple[dict[str, obj
     dob = _match_value(r"^(?:date\s+of\s+birth|dob)\s*:\s*(?P<value>\d{4}-\d{2}-\d{2})", text)
     sex = _match_value(r"^sex\s*:\s*(?P<value>[^\n]+)", text)
     profile: dict[str, object] = {
-        "display_name": name.group("value").strip() if name else "Imported synthetic patient",
+        "display_name": name.group("value").strip() if name else "Imported patient",
         "date_of_birth": dob.group("value") if dob else None,
         "sex": sex.group("value").strip() if sex else None,
     }
@@ -298,8 +299,8 @@ def extract_trial_candidates(extracted: ExtractedInput) -> tuple[dict[str, objec
     condition = _match_value(r"^condition\s*:\s*(?P<value>[^\n]+)", text)
     phase = _match_value(r"^phase\s*:\s*(?P<value>[^\n]+)", text)
     profile = {
-        "title": title.group("value").strip() if title else "Imported synthetic trial",
-        "condition": condition.group("value").strip() if condition else "Synthetic condition",
+        "title": title.group("value").strip() if title else "Imported trial",
+        "condition": condition.group("value").strip() if condition else "Unspecified condition",
         "phase": phase.group("value").strip() if phase else None,
     }
     criteria: list[dict[str, object]] = []

@@ -263,7 +263,7 @@ async def create_patient(payload: PatientCreate, session: SessionDep, user: Curr
             code="PATIENT_NAME_REVIEW_REQUIRED",
             message=(
                 "A patient with this name already exists. Review it or continue creating "
-                "a distinct synthetic record."
+                "a distinct record."
             ),
             status_code=409,
             field="display_name",
@@ -293,7 +293,7 @@ async def create_patient(payload: PatientCreate, session: SessionDep, user: Curr
         await session.rollback()
         raise ApplicationError(
             code="PATIENT_EXTERNAL_ID_EXISTS",
-            message="This synthetic patient ID is already in use.",
+            message="This patient ID is already in use.",
             status_code=409,
             field="external_id",
         ) from exception
@@ -401,7 +401,7 @@ async def update_patient(
         await session.rollback()
         raise ApplicationError(
             code="PATIENT_EXTERNAL_ID_EXISTS",
-            message="This synthetic patient ID is already in use.",
+            message="This patient ID is already in use.",
             status_code=409,
             field="external_id",
         ) from exception

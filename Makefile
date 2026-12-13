@@ -1,4 +1,4 @@
-.PHONY: verify verify-backend verify-frontend evaluate seed-demo reset-demo test-e2e audit
+.PHONY: verify verify-backend verify-frontend evaluate seed test-e2e audit
 
 # Data Designer 0.8.0 and the checked 0.9.1 release cap cryptography at 49.
 # See agent-docs/dependency-security-exceptions.md for the bounded exception.
@@ -25,11 +25,8 @@ verify-frontend:
 evaluate:
 	backend/.venv/bin/python -m trialsync.evaluation --iterations 20
 
-seed-demo:
+seed:
 	backend/.venv/bin/python -m trialsync.demo seed
-
-reset-demo:
-	backend/.venv/bin/python -m trialsync.demo reset --yes
 
 test-e2e:
 	npm --prefix web run test:e2e

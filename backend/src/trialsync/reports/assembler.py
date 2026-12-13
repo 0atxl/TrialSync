@@ -121,8 +121,8 @@ def assemble_screening_report(
         overall_state=screening.overall_state.value,
         patient_snapshot=ScreeningReportPatientSnapshot(
             id=str(snapshot.id),
-            external_id=str(source.get("external_id", "Synthetic patient")),
-            display_name=str(source.get("display_name", "Synthetic patient")),
+            external_id=str(source.get("external_id", "Patient")),
+            display_name=str(source.get("display_name", "Patient")),
             date_of_birth=_iso(snapshot.date_of_birth) if snapshot.date_of_birth else None,
             sex=str(source["sex"]) if source.get("sex") is not None else None,
             snapshot_version=snapshot.snapshot_version,

@@ -54,14 +54,14 @@ describe('population research pages', () => {
       }]))
       if (input.endsWith('/eligibility-rag/match') && init?.method === 'POST') return Promise.resolve(json({
         id: 'run-1', patient_snapshot_id: 'snapshot-1', index_version: criterion.index_version,
-        corpus_checksum: 'b'.repeat(64), retriever_version: 'r7-lexical-bm25-v2',
+        corpus_checksum: 'b'.repeat(64), retriever_version: 'r7-lexical-bm25-v3',
         candidates: [
           { rank: 1, trial_version_id: 'version-1', trial_id: 'trial-1', trial_title: 'Asthma study', registry_id: 'SYN-R7', retrieval_score: 1.2, matched_criteria: [criterion], criteria: [criterion] },
           { rank: 2, trial_version_id: 'version-2', trial_id: 'trial-2', trial_title: 'Asthma study B', registry_id: 'SYN-R7B', retrieval_score: 1.2, matched_criteria: [criterion], criteria: [criterion] },
         ],
         summaries: [{ trial_version_id: 'version-1', summary: 'Unvalidated prose must stay hidden.' }],
-        citation_status: 'unavailable', provider: 'gemini_web_gateway', model: 'gemini-web',
-        prompt_version: 'r7-grounded-summary-v2', provider_message: 'Geminicon cannot be reached. Start the standalone local gateway and try again.',
+        citation_status: 'unavailable', provider: 'gemini', model: 'gemini-3.5-flash-lite',
+        prompt_version: 'r7-grounded-summary-v3', provider_message: 'Gemini summary timed out.',
         created_at: '2026-08-30T00:00:00Z',
       }))
       throw new Error(`unexpected request ${input}`)
@@ -80,7 +80,7 @@ describe('population research pages', () => {
     expect(screen.getByText(/Trial ranking is still available/)).toBeInTheDocument()
     expect(screen.getByText(/Screening determines the recorded eligibility result/i)).toBeInTheDocument()
     expect(screen.queryByText(/Gemini summaries are disabled/)).not.toBeInTheDocument()
-    expect(screen.getByText(/Start the standalone local gateway/)).toBeInTheDocument()
+    expect(screen.getByText(/Gemini summary timed out/)).toBeInTheDocument()
     expect(screen.queryByText('Unvalidated prose must stay hidden.')).not.toBeInTheDocument()
     expect(screen.queryByText('SYN-P1')).not.toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /Inclusion criterion 1/ })[0]).toHaveAttribute('href', '#criterion-criterion-1')
@@ -111,10 +111,10 @@ describe('population research pages', () => {
       }]))
       if (input.endsWith('/eligibility-rag/match')) return Promise.resolve(json({
         id: 'run-1', candidates: [{ rank: 1, ...criterion, criteria: [criterion], matched_criteria: [criterion], retrieval_score: 1.2 }],
-        citation_status: 'validated', provider: 'gemini_web_gateway',
+        citation_status: 'validated', provider: 'gemini',
         summaries: [{
           trial_version_id: 'version-1', summary: 'Asthma is recorded; confirm all criteria.',
-          summary_criterion_ids: ['criterion-1'], model: 'gemini-web', prompt_version: 'r7-grounded-summary-v2',
+          summary_criterion_ids: ['criterion-1'], model: 'gemini-3.5-flash-lite', prompt_version: 'r7-grounded-summary-v3',
           matched_items: [{ text: 'The asthma diagnosis is recorded.', criterion_ids: ['criterion-1'] }],
           conflicting_items: [], missing_information_items: [],
         }],

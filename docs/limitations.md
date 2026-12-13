@@ -32,9 +32,9 @@ These boundaries keep TrialSync’s patient matching and dropout-risk research i
   transform, and patient-fact unit metadata. The saved-screening projection backend and frontend
   are implemented. External patients remain out-of-sample overlays and never mutate the reference
   landscape.
-- The planned RAG workflow will use LangChain to rank candidate trials, expand each bounded
-  candidate to its complete approved criteria set, and use Gemini for the structured summary.
-  Ranked candidates will remain available when generation is unavailable.
+- Trial discovery uses lexical overlap and can miss synonyms or rank unrelated trials.
+  Gemini summaries are optional. Citation checks verify criterion identifiers but cannot prove
+  that every generated claim is supported. Review the full criteria before screening.
 - The deterministic rule DSL supports a bounded subset of eligibility language. Unsupported language remains reviewable but evaluates as `unknown` until represented by a supported approved rule.
 - Tesseract OCR is local, English-language, and best-effort. Handwriting, complex tables, poor scans, and recognition errors require human correction; OCR cannot approve a fact.
 - Groq extraction and explanation are optional aids. They can time out, be rate-limited, or return invalid output; deterministic/manual workflows remain available. Provider output cannot decide eligibility.

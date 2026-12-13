@@ -11,7 +11,7 @@
   "no_match_accuracy": 1.0,
   "query_count": 7,
   "retrieval_determinism_rate": 1.0,
-  "retriever_version": "r7-lexical-bm25-v2",
+  "retriever_version": "r7-lexical-bm25-v3",
   "summary_contract_accuracy": 1.0,
   "summary_contract_case_count": 5,
   "summary_evaluation_source": "Authored contract fixtures, not live generation.",

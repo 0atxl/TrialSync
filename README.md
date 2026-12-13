@@ -1,16 +1,15 @@
 # TrialSync
 
-TrialSync is an academic full-stack project for **Clinical Trial Patient Matching and Dropout Prediction**. It combines explainable patient–trial matching with an incremental research layer for fixed-horizon dropout-risk modelling, patient-profile grouping and similarity search, and assisted discovery over trial eligibility criteria. The current core connects a deterministic `pass`, `fail`, and `unknown` eligibility engine to immutable patient snapshots, approved trial versions, transactional single/batch screening history, and an evidence-first screening workspace.
+TrialSync is an academic workspace for patient–trial matching and dropout prediction.
+Review patient records and trial criteria, discover relevant trials, and inspect the evidence
+behind every screening. Deterministic rules produce the eligibility result. Research tools
+add dropout estimates, cohort comparisons, and cited trial summaries.
 
-The deterministic matching result is the foundation. The research extension has completed the R3
-dataset, R4 offline model experiment, R5 model-serving backend and saved-screening frontend
-integration, and R6 reference-artifact cohort analysis with screening projection. Later work adds
-a LangChain/Gemini RAG workflow that retrieves approved trial criteria and generates a structured
-eligibility summary.
+The project uses synthetic research data. It has no clinical validation.
 
 ## Prerequisites
 
-- Python 3.12 or newer
+- Python 3.12 (tested)
 - Node.js 20.19 or newer and npm
 - Docker Engine with Docker Compose
 - Tesseract OCR and Poppler (`tesseract-ocr` and `poppler-utils` on Debian/Ubuntu)
@@ -37,7 +36,7 @@ Create the backend environment, install the pinned project dependencies, and app
 ```bash
 python3 -m venv backend/.venv
 backend/.venv/bin/python -m pip install --upgrade pip
-backend/.venv/bin/python -m pip install -e './backend[dev]'
+backend/.venv/bin/python -m pip install -e './backend[dev,research,research-r6,research-risk]'
 backend/.venv/bin/alembic -c backend/alembic.ini upgrade head
 ```
 
@@ -68,22 +67,6 @@ Open `http://localhost:5173` (or `http://127.0.0.1:5173`). The API documentation
 - `GET http://localhost:8000/health/live` — process liveness only.
 - `GET http://localhost:8000/health/ready` — database connectivity and migration status.
 
-## Product tour
-
-The current workspace is organized around an evidence-first dashboard, saved
-screening details, synchronous batch matrices, and review-first imports. These
-screenshots use only the seeded synthetic workspace (historical interface reference):
-
-![TrialSync dashboard (historical)](docs/assets/screenshots/dashboard-desktop.png)
-
-![Screening evidence and grounded assistant (historical)](docs/assets/screenshots/screening-detail-chat-desktop.png)
-
-![Grounded assistant at a narrow width (historical)](docs/assets/screenshots/screening-detail-chat-narrow.png)
-
-![Batch screening matrix (historical)](docs/assets/screenshots/batch-matrix-desktop.png)
-
-![Reviewed import (historical)](docs/assets/screenshots/import-review-desktop.png)
-
 The browser API base URL comes from `VITE_API_BASE_URL` in the root `.env`; backend settings come from `DATABASE_URL` and `TRIALSYNC_*` variables. No credentials belong in Git.
 
 ## Current capabilities
@@ -97,80 +80,27 @@ The current workspace supports the evidence-backed matching workflow:
 - Download a canonical, provider-free PDF report for any saved screening; it is assembled from
   the stored snapshot, approved trial version, and persisted criterion evaluations.
 
-## Research extension status
+## Research tools
 
-The full research roadmap is not yet implemented in the running application. R3 has produced and
-accepted its 20-enrollment smoke, 400-enrollment demo, and 4,000-enrollment experiment cohorts. The
-experiment cohort contains 702 synthetic day-90 dropouts (17.55% observed prevalence) across a frozen
-2,800/600/600 participant-level split. Its EDA, dataset card, feature dictionary, linkage manifest,
-leakage report, checksums, and dataset-generation workflow diagram are complete.
+- **Trial discovery** ranks approved criteria locally with LangChain and BM25.
+  To enable cited summaries, set `TRIALSYNC_ELIGIBILITY_RAG_PROVIDER=gemini` and
+  `GEMINI_API_KEY` in the backend environment. The direct Google API uses
+  `gemini-3.5-flash-lite`. If generation fails, the shortlist and deterministic screening
+  stay available. Groq handles document extraction and screening chat separately.
+  See [Trial discovery](docs/r7-eligibility-rag.md).
+- **Dropout prediction** uses the day-30 snapshot and the checksum-verified
+  `dropout-xgboost-06-v1` model to estimate day-90 risk. See the
+  [dataset](docs/nemo-dropout-dataset-generation.md), [model comparison](docs/r4-dropout-model-experiment.md)
+  and [runtime contract](docs/r5-risk-backend.md). The validation comparison and active
+  model use different datasets.
+- **Cohort Atlas** projects saved screenings onto a fixed 750-member reference cohort.
+  DBSCAN provides group context and FAISS finds similar records. See the
+  [cohort methodology](docs/r6-cohort-analysis.md) and [data map](docs/research-analysis-data-map.md).
 
-The R3 generator uses the NVIDIA Data Designer 0.8.0 Python package locally with statistical
-samplers and dependent expressions. Its current recipe makes no hosted model requests, consumes no
-model tokens, and requires no NVIDIA API key. It exports seven linked Parquet source tables and
-three leakage-safe model views under the frozen `r3-dataset-contract-v1`; the primary classifier
-input is `landmark_day30_features.parquet`.
-
-R4 compared a dummy baseline, logistic regression, XGBoost, and LightGBM on the frozen split.
-The original frozen validation rule selected LightGBM; that historical result remains documented.
-The historical R4 product choice was XGBoost (`xgboost-05`). The active runtime is the separately
-verified `xgboost-06` package (`dropout-xgboost-06-v1`) with the
-`r4-day30-features-v2` contract, a `0.445` threshold, and a day-90 horizon. Its strong metrics apply
-only to its controlled synthetic task; they are not clinical or real-world validation.
-R5 loads the reviewed `xgboost-06` pipeline without retraining and has a checksum-verified,
-owner-scoped platform enrollment, longitudinal event, day-30 snapshot, inference, and API
-foundation. Every
-prediction preserves the exact sourced day-30 feature snapshot, threshold, day-90 horizon, model
-version, and native XGBoost Tree SHAP contributions. Missing follow-up values are rejected rather
-than interpreted as zero. See [`docs/r5-risk-backend.md`](docs/r5-risk-backend.md).
-
-The R6 foundation provides two versioned patient-level representations, bounded DBSCAN evaluation,
-and two brute-force-verified exact FAISS indexes over 750 unique patient snapshots. The backend
-projects an authorized saved screening into either frozen space for independent out-of-sample
-cohort-context and exact similarity requests. The accepted V3.1 run remains sealed and is not
-regenerated for presentation changes. See
-[`docs/research-integration-contract.md`](docs/research-integration-contract.md) for the shared
-ingestion-to-research boundary. All research tools remain separate from deterministic eligibility.
-
-R7 adds deterministic LangChain lexical retrieval over owner-owned approved trial criteria and an
-optional Gemini 3.5 Flash-Lite structured summary. Every ranked trial is expanded to its complete ordered
-criteria set before generation, and application validation rejects unknown, missing, or cross-trial
-criterion citations. The workflow is available at `/research/eligibility`; retrieval remains usable
-when Gemini is disabled, invalid, rate-limited, or unavailable. See
-[`docs/r7-eligibility-rag.md`](docs/r7-eligibility-rag.md).
-The local Geminicon (`gemini-web-gateway`) endpoint can supply the same validated summary contract
-in standalone local mode, without a Chrome extension or browser authentication inside TrialSync.
-Provider timeouts bound the whole summary request, and unchanged owner-scoped requests reuse
-validated stored summaries. See the R7 guide for manual startup and Docker connectivity.
-
-The current selected provider is Google's direct Gemini API with `gemini-3.5-flash-lite`.
-A live fictional-patient request passed summary-schema and criterion-citation validation on
-2026-10-27. This path uses `GEMINI_API_KEY` and does not require Geminicon or a browser session.
-
-For completed milestones and remaining work, see [CHANGELOG.md](CHANGELOG.md).
-
-See [`docs/r4-dropout-model-experiment.md`](docs/r4-dropout-model-experiment.md) for the frozen
-experiment contract, model comparison, uncertainty intervals, SHAP interpretation, and R5 handoff.
-
-The approved R6 runtime cohort is the sealed V3 750-member run
-`r6-v3-6091f06c-542d-5b00-8bdc-6fbd782c9510`. Its generator, seals, evaluator, atomic runner,
-DBSCAN analysis, and exact FAISS retrieval passed review. See
-[`docs/r6-cohort-analysis.md`](docs/r6-cohort-analysis.md) for the current runtime contract and
-limitations, and [`docs/r6-v3-controlled-cohort.md`](docs/r6-v3-controlled-cohort.md) for the
-sealed V3 contract.
-
-The public NCT02054715-D1 dictionary and paper can inform a separate study-specific adapter, but
-participant rows are not currently a public-demo or clean-setup dependency. Follow
-[`docs/nemo-dropout-dataset-generation.md`](docs/nemo-dropout-dataset-generation.md) for the current
-local generation workflow and artifact contract.
-
-For a concise explanation of which data will power dropout prediction, SHAP, DBSCAN, and FAISS,
-read [`docs/research-analysis-data-map.md`](docs/research-analysis-data-map.md).
-
-The public application, repository, automated tests, and demo are synthetic-data-only. A future
-offline benchmark may use NCT02054715-D1 if its participant rows become legitimately accessible
-under the source terms, and will never become a public runtime dependency. Eligibility is a reproducible rule-based matching
-outcome; optional AI-assisted extraction and explanations never determine it.
+For local research inference, install `./backend[research-runtime,research-risk]` in the backend
+environment and configure the artifact locations and active versions described in
+[the integration contract](docs/research-integration-contract.md). Research results never change
+the screening decision.
 
 ## Production deployment
 
@@ -311,7 +241,7 @@ configuration problem from missing patient evidence.
 
 `POST /api/v1/screenings` accepts a user-owned `patient_id`, an approved
 `trial_version_id`, and an optional ISO screening date. It creates or reuses an
-immutable patient snapshot, runs the same pure Phase 3 engine, and stores every
+immutable patient snapshot, runs the same deterministic engine, and stores every
 criterion result, evidence reference, rejected evidence item, missing-information
 requirement, and version field in one transaction.
 
@@ -430,40 +360,18 @@ criterion editor; routine users retain the review-only path. Set
 `TRIALSYNC_TERMINOLOGY_SUGGESTIONS_ENABLED=false` to disable
 external lookup entirely.
 
-## Reproducible demo and evaluation
+## Admin workspace
 
-Create or restore the fixed synthetic development account and its deterministic
-screening matrix:
-
-```bash
-make seed-demo
-```
-
-Sign in with `demo@trialsync.example` / `SyntheticDemo123!`. The login page can
-fill these public synthetic credentials with **Use demo account**. The seed is
-idempotent: it replaces only that demo account and creates six fictional patients,
-two approved trials, 12 linked screenings with a balanced 4/4/4 state distribution,
-and supported/refused/insufficient conversation history. It refuses to run in the
-production environment.
-
-The six seeded patients are Synthetic Ada Mercer, Synthetic Ben Carter, Synthetic
-Cora Bennett, Synthetic Dev Malik, Synthetic Emi Tanaka, and Synthetic Finn Osei.
-
-Reset only this fixed account with:
+After migrating a local development database, run:
 
 ```bash
-make reset-demo
+make seed
 ```
 
-For a larger controlled workspace, keep the demo account, remove every other
-local user, and create the admin workspace with 20 fully populated patient
-records, 15 approved trials (five inclusion and five exclusion criteria per
-trial), and 300 saved screening results: 40% potentially eligible, 40% likely
-ineligible, and 20% needs review.
-
-```bash
-backend/.venv/bin/python -m trialsync.demo seed-admin
-```
+For a development instance running entirely in Compose, run
+`docker compose --env-file .env.production -f compose.prod.yaml exec backend python -m trialsync.demo seed`.
+The command creates one catalog administrator, 20 patients, 15 approved trials and 300 screenings.
+It leaves an existing admin workspace and all other accounts untouched. Production mode disables seeding.
 
 Sign in as `admin@trialsync.example` with `AdminWorkspace2026!`.
 That account can open **Catalog administration** from the account menu. It can add local
@@ -477,24 +385,19 @@ detailed results and live-provider limitations are in
 `backend/evaluation/PHASE8_EVALUATION.md`. Extraction measurements describe
 reviewable candidate structures, never eligibility confidence.
 
-The six critical browser journeys use installed system Chromium and local ports 8002
-and 5175:
-
-```bash
-make test-e2e
-```
-
-The preparation step reseeds the fixed demo account and writes a generated,
-machine-readable synthetic PDF to `/tmp`; it does not use Groq or the network.
+Browser tests use system Chromium and ports 8002 and 5175. Test preparation restores a separate
+browser fixture account and creates a machine-readable PDF under `/tmp`. Gemini and Groq are
+disabled for these tests.
 
 ## Verification
 
-With `.env` present and PostgreSQL running, run the complete backend/frontend gate
-from the repository root:
+Run verification against a separate disposable PostgreSQL database. Set `TEST_DATABASE_URL`
+to its SQLAlchemy URL (`postgresql+psycopg://…`). Both migrations and the browser fixtures
+must target that same test database. Run the commands from the repository root.
 
 ```bash
-docker compose up -d --wait db
-make verify
+DATABASE_URL="${TEST_DATABASE_URL:?Set an isolated test URL}" TRIALSYNC_ENVIRONMENT=test make verify
+DATABASE_URL="${TEST_DATABASE_URL:?Set an isolated test URL}" TRIALSYNC_ENVIRONMENT=test make test-e2e
 make audit
 ```
 
@@ -502,30 +405,9 @@ make audit
 `make audit` checks installed Python packages and the locked npm tree against current
 advisory data, so it requires network access.
 
-As of 2026-08-13, patched `pypdf`, `js-yaml`, `nanoid`, and PostCSS versions clear
-their recorded advisories, and the npm audit reports zero vulnerabilities. One Python
-advisory is narrowly ignored by the project audit: Data Designer 0.8.0 (and the latest
-checked 0.9.1) requires `cryptography <=49`, while `PYSEC-2026-3552` is fixed in 50.0.0.
-The constraint, non-applicable PKCS#7-decryption path, controls, and mandatory review
-condition are recorded in
-[`agent-docs/dependency-security-exceptions.md`](agent-docs/dependency-security-exceptions.md).
+See [dependency exceptions](agent-docs/dependency-security-exceptions.md) for the bounded audit exception.
 
 The backend import is intentionally side-effect free: it does not connect to PostgreSQL, create tables, or load models. Schema changes are made only through Alembic.
-
-## Current scope
-
-The implemented application covers owner-scoped synthetic patient and trial records, deterministic
-single and batch screening, reviewed text/PDF imports, bounded Groq-assisted candidate extraction,
-and evidence-grounded screening conversations. The R3 synthetic dataset generator is implemented
-as an offline research tool, and R4's model comparison is complete. R5 dropout-risk prediction (using
-the reviewed `dropout-xgboost-06-v1` pipeline) and R6 cohort similarity/DBSCAN projection foundations
-are integrated with platform-owned enrollments, longitudinal events, and saved-screening projections.
-See [`docs/r5-risk-backend.md`](docs/r5-risk-backend.md), [`docs/r6-cohort-analysis.md`](docs/r6-cohort-analysis.md),
-and [`docs/research-integration-contract.md`](docs/research-integration-contract.md). Research risk predictions
-never alter deterministic trial eligibility. R7 retrieval scores and Gemini prose are likewise
-research assistance only and cannot alter screening outcomes.
-
-This is an educational prototype, not a medical device, clinical decision system, or production hospital service.
 
 ## License
 

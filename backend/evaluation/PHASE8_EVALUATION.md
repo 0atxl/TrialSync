@@ -9,13 +9,13 @@ This is an application evaluation using fictional fixtures only. It is not a tra
 From the repository root, after setup and migration:
 
 ```bash
-make seed-demo
+make seed
 make evaluate
 make test-e2e
 make audit
 ```
 
-The offline evaluator reads `phase7_heldout.json`, uses the deterministic extractor and canonical explainer, and makes zero provider network requests. The seed command replaces only the fixed development demo account and refuses to run when `TRIALSYNC_ENVIRONMENT=production`.
+The offline evaluator reads `phase7_heldout.json`, uses the deterministic extractor and canonical explainer, and makes zero provider network requests. The seed command creates the admin workspace only when missing and refuses to run when `TRIALSYNC_ENVIRONMENT=production`.
 
 ## Held-out extraction and conversation results
 

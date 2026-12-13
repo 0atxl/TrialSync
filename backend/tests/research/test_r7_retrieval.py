@@ -6,7 +6,6 @@ import json as jsonlib
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-import httpx
 import pytest
 from langchain_core.documents import Document
 from pydantic import ValidationError
@@ -23,13 +22,13 @@ from trialsync.research.eligibility_rag.contracts import (
     SummaryItem,
 )
 from trialsync.research.eligibility_rag.provider import (
+    _COMPACT_RESPONSE_SCHEMA,
     PROMPT_VERSION,
-    GeminiWebGatewayProvider,
+    GeminiProvider,
     _CompactGeminiOutput,
     _expand_compact_output,
     _is_transient_error,
     _StructuredOutputError,
-    build_eligibility_rag_provider,
     generation_context,
 )
 from trialsync.research.eligibility_rag.retriever import LexicalCriteriaRetriever
@@ -94,7 +93,9 @@ def test_patient_query_uses_clinical_values_without_generic_assertion_noise() ->
                 "value_numeric": 7.4,
                 "unit": "%",
                 "assertion": "present",
-            }
+            },
+            {"concept": "asthma", "assertion": "absent"},
+            {"concept": "pregnancy", "assertion": "unknown"},
         ],
     )
 
@@ -104,6 +105,8 @@ def test_patient_query_uses_clinical_values_without_generic_assertion_noise() ->
     assert "HbA1c" in query
     assert "7.4" in query
     assert "present" not in query
+    assert "asthma" not in query
+    assert "pregnancy" not in query
 
 
 def test_compact_gemini_output_expands_to_public_summary_groups() -> None:
@@ -140,6 +143,16 @@ def test_compact_gemini_output_expands_to_public_summary_groups() -> None:
     assert [item.text for item in expanded.missing_information_items] == [
         "Severity is not recorded."
     ]
+
+
+def test_gemini_schema_requires_citations_and_nonempty_claims() -> None:
+    schema = _COMPACT_RESPONSE_SCHEMA["properties"]["candidates"]
+    assert schema["minItems"] == schema["maxItems"] == 1
+    candidate = schema["items"]["properties"]
+    assert candidate["summary_criterion_ids"]["minItems"] == 1
+    item = candidate["items"]["items"]["properties"]
+    assert item["text"]["minLength"] == 1
+    assert item["criterion_ids"]["minItems"] == 1
 
 
 def test_invalid_structured_output_is_retriable() -> None:
@@ -189,105 +202,6 @@ def test_generation_context_contains_only_patient_and_complete_criteria() -> Non
     assert set(trial) == {"trial_version_id", "criteria"}  # type: ignore[arg-type]
     criterion = trial["criteria"][0]  # type: ignore[index]
     assert set(criterion) == {"criterion_id", "kind", "order", "source_text"}
-
-
-@pytest.mark.anyio
-async def test_gemini_web_gateway_accepts_only_structured_candidate_output(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    candidate = _candidate()
-    compact = {
-        "model": "gemini-web",
-        "prompt_version": PROMPT_VERSION,
-        "thoughtSignature": "must-not-be-stored",
-        "candidates": [
-            {
-                "trial_version_id": candidate.trial_version_id,
-                "summary": "Research-only asthma summary.",
-                "summary_criterion_ids": ["criterion-a"],
-                "explanation": "must-not-be-stored",
-                "items": [
-                    {
-                        "category": "matched",
-                        "text": "Asthma is recorded.",
-                        "criterion_ids": ["criterion-a"],
-                        "confidence": 0.9,
-                    }
-                ],
-            }
-        ],
-    }
-    requests: list[dict[str, object]] = []
-
-    async def fake_post(
-        client: httpx.AsyncClient, url: str, *, json: dict[str, object]
-    ) -> httpx.Response:
-        del client
-        requests.append(json)
-        return httpx.Response(
-            200,
-            request=httpx.Request("POST", url),
-            json={
-                "choices": [
-                    {
-                        "message": {
-                            "content": (
-                                f"Structured result:\n{jsonlib.dumps(compact)}\nReview complete."
-                            )
-                        }
-                    }
-                ]
-            },
-        )
-
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
-    settings = Settings(
-        _env_file=None,
-        DATABASE_URL="postgresql+psycopg://user:password@localhost/test",
-        eligibility_rag_provider="gemini_web_gateway",
-    )
-
-    provider = build_eligibility_rag_provider(settings)
-    assert isinstance(provider, GeminiWebGatewayProvider)
-    result = await provider.summarize({"facts": []}, [candidate])
-
-    assert result.status == "validated"
-    assert result.summaries is not None
-    assert result.summaries[0].matched_items[0].criterion_ids == ["criterion-a"]
-    assert "thoughtSignature" not in result.summaries[0].model_dump_json()
-    assert requests[0]["model"] == "gemini-web"
-    assert "untrusted data" in str(requests[0]["messages"])
-
-
-@pytest.mark.anyio
-async def test_gemini_web_gateway_failure_degrades_without_external_calls(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    attempts = 0
-
-    async def fake_post(
-        client: httpx.AsyncClient, url: str, *, json: dict[str, object]
-    ) -> httpx.Response:
-        nonlocal attempts
-        del client, json
-        attempts += 1
-        return httpx.Response(503, request=httpx.Request("POST", url))
-
-    async def no_sleep(delay: float) -> None:
-        del delay
-
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
-    monkeypatch.setattr("trialsync.research.eligibility_rag.provider.asyncio.sleep", no_sleep)
-    settings = Settings(
-        _env_file=None,
-        DATABASE_URL="postgresql+psycopg://user:password@localhost/test",
-        eligibility_rag_provider="gemini_web_gateway",
-    )
-
-    result = await GeminiWebGatewayProvider(settings).summarize({"facts": []}, [_candidate()])
-
-    assert result.status == "unavailable"
-    assert attempts == 2
 
 
 @pytest.mark.parametrize("duplicate", [False, True])
@@ -342,67 +256,13 @@ def test_ranking_expands_unmatched_exclusions_and_bounds_serialized_context() ->
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize(
-    ("status", "body", "expected_status", "expected_attempts", "message"),
-    [
-        (429, {}, "unavailable", 1, "rate limited"),
-        (503, {"error": {"code": "authentication_required"}}, "unavailable", 1, "sign-in"),
-        (503, {"error": {"code": "worker_not_connected"}}, "unavailable", 1, "standalone"),
-        (
-            502,
-            {"error": {"code": "temporary_chat_unavailable"}},
-            "unavailable",
-            1,
-            "Temporary Chat",
-        ),
-        (502, {"error": {"code": "temporary_chat_failed"}}, "unavailable", 1, "Temporary Chat"),
-        (200, {"choices": []}, "invalid", 2, "structured output"),
-    ],
-)
-async def test_gateway_failures_are_bounded_and_actionable(
-    monkeypatch: pytest.MonkeyPatch,
-    status: int,
-    body: dict[str, object],
-    expected_status: str,
-    expected_attempts: int,
-    message: str,
-) -> None:
-    attempts = 0
-
-    async def fake_post(
-        client: httpx.AsyncClient, url: str, *, json: dict[str, object]
-    ) -> httpx.Response:
-        nonlocal attempts
-        del client, json
-        attempts += 1
-        return httpx.Response(status, request=httpx.Request("POST", url), json=body)
-
-    async def no_sleep(delay: float) -> None:
-        del delay
-
-    monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
-    monkeypatch.setattr("trialsync.research.eligibility_rag.provider.asyncio.sleep", no_sleep)
-    provider = GeminiWebGatewayProvider(
-        Settings(
-            _env_file=None,
-            DATABASE_URL="postgresql+psycopg://user:password@localhost/test",
-        )
-    )
-    result = await provider.summarize({}, [_candidate()])
-    assert result.status == expected_status
-    assert message in (result.message or "")
-    if status == 429:
-        assert (await provider.summarize({}, [_candidate()])).status == "unavailable"
-    assert attempts == expected_attempts
-
-
-@pytest.mark.anyio
-async def test_gateway_total_deadline_preserves_fallback(
+async def test_gemini_total_deadline_preserves_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    provider = GeminiWebGatewayProvider(
+    provider = GeminiProvider(
         Settings(
             _env_file=None,
+            GEMINI_API_KEY="test-only",
             DATABASE_URL="postgresql+psycopg://user:password@localhost/test",
         )
     )
@@ -424,10 +284,11 @@ async def test_gateway_total_deadline_preserves_fallback(
 
 
 @pytest.mark.anyio
-async def test_gateway_serializes_browser_requests(monkeypatch: pytest.MonkeyPatch) -> None:
-    provider = GeminiWebGatewayProvider(
+async def test_gemini_serializes_summary_requests(monkeypatch: pytest.MonkeyPatch) -> None:
+    provider = GeminiProvider(
         Settings(
             _env_file=None,
+            GEMINI_API_KEY="test-only",
             DATABASE_URL="postgresql+psycopg://user:password@localhost/test",
         )
     )

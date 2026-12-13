@@ -3,8 +3,8 @@ export function HelpPage() {
     <header className="page-heading"><div><h1>Help</h1><p>Follow the main TrialSync workflows from reviewed records to evidence-backed results.</p></div></header>
 
     <div className="help-callout">
-      <strong>Synthetic academic prototype</strong>
-      <span>TrialSync is not clinically validated and must not be used for clinical decisions or enrollment.</span>
+      <strong>Research workspace</strong>
+      <span>TrialSync supports academic research and is not clinically validated.</span>
     </div>
 
     <nav className="help-index" aria-label="Help topics">
@@ -55,7 +55,7 @@ export function HelpPage() {
         <div className="help-workflow-list">
           <div><h3>Dropout-risk research</h3><p>For a potentially eligible screening, record baseline and day-30 follow-up information, review the current research-risk estimate, and inspect factors associated with it. Model scenarios are non-causal and do not predict the effect of an intervention.</p></div>
           <div><h3>Cohort Atlas</h3><p>Use <strong>All patients</strong> to find saved patients and explore patient groups. Use <strong>Patient network</strong> to review the 5 nearest records for one patient. A group is not a diagnosis or risk class, and similarity is not eligibility evidence.</p></div>
-          <div><h3>Eligibility assistant</h3><p>Select a patient to find relevant trials, review the criterion text that led to each result, and note possible matches, conflicts, and missing information. Run authoritative screening to create the recorded eligibility result.</p></div>
+          <div><h3>Trial discovery</h3><p>Select a patient to find relevant trials, review the criterion text that led to each result, and note possible matches, conflicts, and missing information. Run authoritative screening to create the recorded eligibility result.</p></div>
           <div><h3>Deterministic screening</h3><p>Use the saved criterion-by-criterion result as the authoritative record. Research estimates, groups, similar records, and generated summaries do not change it.</p></div>
         </div>
       </section>

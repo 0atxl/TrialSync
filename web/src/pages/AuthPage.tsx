@@ -111,12 +111,9 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             <button
               className="sample-data-button"
               type="button"
-              onClick={() => {
-                setEmail('demo@trialsync.example')
-                setPassword('SyntheticDemo123!')
-              }}
+              onClick={() => setEmail('admin@trialsync.example')}
             >
-              Fill saved login
+              Use admin email
             </button>
           )}
 

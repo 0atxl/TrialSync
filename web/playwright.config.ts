@@ -25,6 +25,7 @@ export default defineConfig({
     {
       command: [
         'TRIALSYNC_EXTRACTION_PROVIDER=rule_based',
+        'TRIALSYNC_ELIGIBILITY_RAG_PROVIDER=disabled',
         'TRIALSYNC_SCREENING_CHAT_PROVIDER=canonical',
         `TRIALSYNC_CORS_ORIGINS='["${webUrl}"]'`,
         '../backend/.venv/bin/uvicorn trialsync.main:create_app',

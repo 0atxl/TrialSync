@@ -351,7 +351,7 @@ async def test_text_pdf_preserves_page_text_and_pdf_failures_are_explicit(
     assert valid.status_code == 201, valid.text
     assert valid.json()["pages"][0]["page"] == 1
     assert "Synthetic PDF Ada" in valid.json()["pages"][0]["text"]
-    assert valid.json()["quality"]["extractor"] == "pypdf-6.14.2"
+    assert valid.json()["quality"]["extractor"] == "pypdf-6.15.0"
 
     writer = PdfWriter()
     writer.add_blank_page(width=612, height=792)

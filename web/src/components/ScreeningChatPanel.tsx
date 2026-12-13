@@ -139,6 +139,7 @@ export function ScreeningChatPanel({ screeningId }: { screeningId: string }) {
 
   const focusCitation = (evaluationId: string) => {
     const row = document.getElementById(`criterion-${evaluationId}`)
+    if (row instanceof HTMLDetailsElement) row.open = true
     row?.focus({ preventScroll: true })
   }
 

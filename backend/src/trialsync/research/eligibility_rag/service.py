@@ -60,6 +60,9 @@ def patient_query(snapshot: PatientSnapshot) -> str:
     if isinstance(sex, str):
         values.append(sex)
     for fact in snapshot.facts_json:
+        # Only affirmative facts drive discovery. Generation still receives all assertions.
+        if fact.get("assertion") != "present":
+            continue
         values.extend(
             str(value)
             for key in ("concept", "value_text", "value_numeric", "unit")

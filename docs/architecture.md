@@ -1,8 +1,12 @@
 # TrialSync architecture
 
-TrialSync is a controlled research system for **Clinical Trial Patient Matching and Dropout Prediction**. Its current operational core is explainable patient–trial matching. The R3 dataset and R4 offline model evaluation are complete. R5 platform enrollment/day-30/model-serving and R6 saved-screening projection/artifact-serving bridges are integrated into the saved-screening frontend, with linked population-wide Recruitment Overview and Cohort Atlas routes. RAG over approved trial eligibility criteria remains future work.
+TrialSync stores immutable patient snapshots, versioned trial criteria and evidence-backed
+screenings. Dropout estimates, cohort context and [trial discovery](r7-eligibility-rag.md)
+are independent research tools. Only the deterministic engine sets eligibility.
 
 ```text
+patient snapshot + approved criteria -> BM25 shortlist -> optional Gemini summary
+                                    -> selected trial -> deterministic screening
 reviewed text/PDF -> deterministic text extraction -> optional local Tesseract OCR
                          -> Groq candidate extraction (default when configured)
                          -> human review/approval -> structured records

@@ -255,11 +255,11 @@ describe('TrialSync Phase 5 screening workflow', () => {
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })
 
-  it('fills the saved local credentials on request', async () => {
+  it('fills only the admin email on request', async () => {
     renderRoute('/login')
-    await userEvent.click(screen.getByRole('button', { name: 'Fill saved login' }))
-    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('demo@trialsync.example')
-    expect(screen.getByLabelText('Password')).toHaveValue('SyntheticDemo123!')
+    await userEvent.click(screen.getByRole('button', { name: 'Use admin email' }))
+    expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('admin@trialsync.example')
+    expect(screen.getByLabelText('Password')).toHaveValue('')
   })
 
   it('reveals and hides the login password without changing its value', async () => {

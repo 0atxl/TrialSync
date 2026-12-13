@@ -516,7 +516,7 @@ async def approve_import(
                     code="PATIENT_NAME_REVIEW_REQUIRED",
                     message=(
                         "A patient with this name already exists. Review it or confirm a "
-                        "distinct synthetic person."
+                        "distinct person."
                     ),
                     status_code=409,
                     details=[

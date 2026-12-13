@@ -73,8 +73,8 @@ def _snapshot_summary(screening: Screening) -> PatientSnapshotSummary:
     source = snapshot.source_summary
     return PatientSnapshotSummary(
         id=snapshot.id,
-        external_id=str(source.get("external_id", "Synthetic patient")),
-        display_name=str(source.get("display_name", "Synthetic patient")),
+        external_id=str(source.get("external_id", "Patient")),
+        display_name=str(source.get("display_name", "Patient")),
         date_of_birth=snapshot.date_of_birth,
         sex=str(source["sex"]) if source.get("sex") is not None else None,
         facts=snapshot.facts_json,

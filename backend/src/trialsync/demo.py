@@ -279,7 +279,7 @@ def _admin_patients(owner_id: uuid.UUID) -> list[Patient]:
             ),
             sex="female" if index % 2 else "male",
         )
-        label = "Controlled workspace entry"
+        label = "Patient record"
         observed = DEMO_SCREENING_DATE - timedelta(days=(index % 20) + 1)
         measurements = [
             ("hba1c", f"{7.2 + (index % 7) * 0.3:.1f}", "%"),
@@ -423,7 +423,7 @@ def _admin_trials(owner_id: uuid.UUID) -> list[Trial]:
             trial=trial,
             version=1,
             status=VersionStatus.approved,
-            source_text=f"Controlled protocol record {index:02d}.",
+            source_text=f"Study protocol {index:02d}.",
         )
         minimum_hba1c = 6.5 + (index % 3) * 0.2
         maximum_hba1c = 9.8 + (index % 2) * 0.2
@@ -675,12 +675,6 @@ async def reset_demo_data(session: AsyncSession, email: str = DEMO_EMAIL) -> boo
     return True
 
 
-async def reset_non_demo_users(session: AsyncSession) -> None:
-    """Remove every local account except the fixed demo workspace."""
-    await session.execute(delete(User).where(User.email != DEMO_EMAIL))
-    await session.flush()
-
-
 async def seed_demo_data(
     session: AsyncSession,
     *,
@@ -847,17 +841,18 @@ async def seed_demo_data(
     )
 
 
-async def seed_admin_workspace(session: AsyncSession) -> AdminWorkspaceSummary:
-    """Replace all non-demo users with the controlled admin workspace."""
-    await reset_non_demo_users(session)
-    demo_id = await session.scalar(select(User.id).where(User.email == DEMO_EMAIL))
-    if demo_id is None:
-        await seed_demo_data(session)
+async def seed_admin_workspace(session: AsyncSession) -> AdminWorkspaceSummary | None:
+    """Create the admin workspace once, preserving existing accounts and records."""
+    existing = await session.scalar(select(User).where(User.email == ADMIN_EMAIL))
+    if existing is not None:
+        if not existing.is_catalog_admin:
+            raise SystemExit("The workspace email belongs to a non-admin account.")
+        return None
 
     admin = User(
         id=_id("user/admin-workspace"),
         email=ADMIN_EMAIL,
-        display_name="Admin Research Coordinator",
+        display_name="Workspace Admin",
         password_hash=hash_password(ADMIN_PASSWORD),
         is_catalog_admin=True,
     )
@@ -871,7 +866,7 @@ async def seed_admin_workspace(session: AsyncSession) -> AdminWorkspaceSummary:
     batch = ScreeningBatch(
         id=_id("admin/batch/complete-matrix"),
         owner_id=admin.id,
-        label="Complete controlled screening matrix",
+        label="Screening overview",
         pair_count=len(snapshots) * len(trials),
     )
     session.add(batch)
@@ -975,18 +970,13 @@ async def _run_database_command(args: argparse.Namespace) -> None:
     _require_nonproduction(settings)
     async with get_session_factory()() as session, session.begin():
         if args.command == "seed":
-            summary = await seed_demo_data(session)
+            admin = await seed_admin_workspace(session)
+            if admin is None:
+                print(f"Workspace already exists for {ADMIN_EMAIL}. No changes made.")
+                return
             print(
-                f"Seeded {summary.patients} patients, {summary.trials} trials, "
-                f"{summary.screenings} screenings, and {summary.chat_messages} chat messages "
-                f"for {summary.email}."
-            )
-        elif args.command == "reset":
-            removed = await reset_demo_data(session)
-            print(
-                "Removed the Phase 8 demo account."
-                if removed
-                else "No Phase 8 demo account existed."
+                f"Created {admin.patients} patients, {admin.trials} trials and "
+                f"{admin.screenings} screenings for {admin.email}."
             )
         elif args.command == "prepare-e2e":
             summary = await prepare_e2e_data(session)
@@ -994,36 +984,13 @@ async def _run_database_command(args: argparse.Namespace) -> None:
                 f"Restored {summary.screenings} seeded screenings and removed any "
                 "fixed browser-test account."
             )
-        elif args.command == "seed-admin":
-            admin_summary = await seed_admin_workspace(session)
-            print(
-                f"Created {admin_summary.patients} patient records, "
-                f"{admin_summary.trials} approved trials, and "
-                f"{admin_summary.criteria} criteria for {admin_summary.email}. "
-                f"Saved {admin_summary.screenings} screenings: "
-                f"{admin_summary.potentially_eligible} potentially eligible, "
-                f"{admin_summary.likely_ineligible} likely ineligible, and "
-                f"{admin_summary.needs_review} needs review."
-            )
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Manage reproducible synthetic TrialSync demo data."
-    )
+    parser = argparse.ArgumentParser(description="Set up the TrialSync workspace.")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    subparsers.add_parser("seed", help="Replace and seed the bounded Phase 8 demo account.")
-    reset = subparsers.add_parser(
-        "reset", help="Remove only the Phase 8 demo account and its owned data."
-    )
-    reset.add_argument("--yes", action="store_true", help="Confirm deletion of the demo account.")
-    subparsers.add_parser(
-        "prepare-e2e", help="Restore the demo and remove the fixed browser-test account."
-    )
-    subparsers.add_parser(
-        "seed-admin",
-        help="Keep only the demo account, then create the controlled admin workspace.",
-    )
+    subparsers.add_parser("seed", help="Create the admin workspace if missing.")
+    subparsers.add_parser("prepare-e2e", help="Restore browser test fixtures.")
     fixture = subparsers.add_parser(
         "write-pdf-fixture", help="Write a generated synthetic text PDF."
     )
@@ -1031,8 +998,6 @@ def main() -> None:
         "--output", type=Path, default=Path("/tmp/trialsync-synthetic-patient.pdf")
     )
     args = parser.parse_args()
-    if args.command == "reset" and not args.yes:
-        parser.error("reset requires --yes")
     if args.command == "write-pdf-fixture":
         write_pdf_fixture(args.output)
         print(f"Wrote synthetic PDF fixture to {args.output}.")

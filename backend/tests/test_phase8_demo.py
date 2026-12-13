@@ -149,7 +149,7 @@ def test_generated_demo_pdf_is_machine_readable_and_synthetic() -> None:
         build_text_pdf("Patient name: Synthetic PDF Rowan\nDate of birth: 1986-04-18\nHbA1c: 7.8 %")
     )
 
-    assert extracted.quality["extractor"] == "pypdf-6.14.2"
+    assert extracted.quality["extractor"] == "pypdf-6.15.0"
     assert "Synthetic PDF Rowan" in extracted.pages[0]["text"]
 
 
@@ -199,7 +199,13 @@ async def test_controlled_admin_workspace_has_expected_history_distribution(
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     async with session_factory() as session, session.begin():
+        # The database can retain the fixed workspace from an earlier test run.
+        await reset_demo_data(session, ADMIN_EMAIL)
+        await seed_demo_data(session)
         summary = await seed_admin_workspace(session)
+        assert summary is not None
+        assert await seed_admin_workspace(session) is None
+        assert await session.scalar(select(User.id).where(User.email == DEMO_EMAIL))
     assert summary.patients == 20
     assert summary.trials == 15
     assert summary.criteria == 150

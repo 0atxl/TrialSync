@@ -33,7 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title=resolved_settings.app_name,
         debug=resolved_settings.debug,
         version="0.1.0",
-        description="Academic TrialSync foundation API using synthetic data only.",
+        description="TrialSync research workspace API.",
     )
     app.state.settings = resolved_settings
     app.state.extractor = build_extractor(resolved_settings)

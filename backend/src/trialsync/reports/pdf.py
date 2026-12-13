@@ -210,7 +210,7 @@ def _draw_page(canvas: Any, document: Any) -> None:
     )
     canvas.setTitle("TrialSync canonical screening report")
     canvas.setAuthor("TrialSync")
-    canvas.setSubject("Evidence-backed synthetic screening result")
+    canvas.setSubject("Screening evidence")
     canvas.setCreator("TrialSync")
     canvas.restoreState()
 
@@ -326,7 +326,7 @@ def _summary_story(report: ScreeningReportDocument, styles: dict[str, ParagraphS
         Paragraph("TrialSync", styles["title"]),
         Paragraph("Canonical screening report", styles["subtitle"]),
         Paragraph(
-            "Educational synthetic-data prototype. This report records one stored deterministic "
+            "This research report records one deterministic "
             "screening result; it is not clinical advice, a diagnosis, or an enrollment decision.",
             styles["disclaimer"],
         ),
@@ -345,7 +345,7 @@ def _summary_story(report: ScreeningReportDocument, styles: dict[str, ParagraphS
         _metadata_table(
             [
                 ("Display name", report.patient_snapshot.display_name),
-                ("Synthetic patient ID", report.patient_snapshot.external_id),
+                ("Patient ID", report.patient_snapshot.external_id),
                 ("Snapshot ID", report.patient_snapshot.id),
                 ("Snapshot version", report.patient_snapshot.snapshot_version),
                 ("Content hash", report.patient_snapshot.content_hash),

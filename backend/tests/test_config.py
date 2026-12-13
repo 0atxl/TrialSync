@@ -52,17 +52,7 @@ def test_eligibility_rag_timeout_uses_the_bounded_large_context_default() -> Non
     )
 
     assert settings.eligibility_rag_timeout_seconds == 30
-
-
-def test_gemini_web_gateway_defaults_are_bounded_and_local() -> None:
-    settings = Settings(
-        _env_file=None,
-        DATABASE_URL="postgresql+psycopg://user:password@localhost/test",
-        eligibility_rag_provider="gemini_web_gateway",
-    )
-
-    assert settings.gemini_web_gateway_url.startswith("http://127.0.0.1:8765/")
-    assert settings.gemini_web_gateway_timeout_seconds == 180
+    assert settings.gemini_model == "gemini-3.5-flash-lite"
 
 
 def test_research_cohort_run_rejects_path_segments() -> None:

@@ -7,9 +7,9 @@ const seededBatchId = 'dfcd9af2-9047-594e-ab85-a5dfd65f38db'
 async function signIn(page: Page) {
   await page.goto('/login')
   await page.getByRole('textbox', { name: 'Email' }).fill(demoEmail)
-  await page.getByLabel('Password').fill(demoPassword)
+  await page.getByLabel('Password', { exact: true }).fill(demoPassword)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: 'Evidence before a decision.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
 }
 
 async function selectMatching(page: Page, label: string, optionText: string) {
@@ -19,46 +19,65 @@ async function selectMatching(page: Page, label: string, optionText: string) {
   await select.selectOption(value)
 }
 
-test.describe.configure({ mode: 'serial' })
+test.use({ actionTimeout: 8000 })
 
 test('registration through manual screening history', async ({ page }) => {
   const email = 'phase8-browser@trialsync.example'
   await page.goto('/register')
   await page.getByRole('textbox', { name: 'Display name' }).fill('Phase 8 Browser Reviewer')
   await page.getByRole('textbox', { name: 'Email' }).fill(email)
-  await page.getByLabel('Password').fill('SyntheticBrowser123!')
+  await page.getByLabel('Password', { exact: true }).fill('SyntheticBrowser123!')
   await page.getByRole('button', { name: 'Create account' }).click()
-  await expect(page.getByRole('heading', { name: 'Evidence before a decision.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
 
   await page.goto('/patients/new')
+  await page.getByRole('button', { name: /Manual entry/ }).click()
   await page.getByRole('textbox', { name: 'Display name' }).fill('Synthetic Browser Patient')
   await page.getByLabel('Date of birth').fill('1985-01-10')
-  await page.getByRole('button', { name: 'Create patient' }).click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.getByRole('button', { name: 'Review patient', exact: true }).click()
+  await page.getByRole('button', { name: 'Save patient', exact: true }).click()
+  await expect(page).toHaveURL(/\/patients\/[a-f0-9-]{36}$/)
   await expect(page.getByRole('heading', { name: 'Synthetic Browser Patient' })).toBeVisible()
 
   await page.goto('/trials/new')
+  await page.getByRole('button', { name: /Manual entry/ }).click()
   await page.getByRole('textbox', { name: 'Trial title' }).fill('Synthetic Browser Age Trial')
   await page.getByRole('textbox', { name: 'Condition' }).fill('Synthetic browser condition')
-  await page.getByRole('button', { name: 'Create trial' }).click()
-  await page.getByRole('button', { name: 'Create draft' }).click()
-  await expect(page.getByText('Version 1')).toBeVisible()
-  await page.getByRole('textbox', { name: 'Criterion wording' }).fill('Age 18 to 75 years')
-  await page.getByRole('button', { name: 'Add criterion' }).click()
-  await expect(page.getByText('Deterministic rule reviewed')).toBeVisible()
-  await page.getByRole('button', { name: 'Approve version' }).click()
-  await expect(page.getByText('approved', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.getByRole('searchbox', { name: 'Search supported criteria' }).fill('Age')
+  await page.getByRole('button', { name: /^Age/ }).click()
+  await page.getByRole('button', { name: 'Add criterion', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue to exclusions', exact: true }).click()
+  await page.getByRole('button', { name: 'Review trial', exact: true }).click()
+  await page.getByRole('button', { name: 'Save trial', exact: true }).click()
+  await expect(page).toHaveURL(/\/trials\/[a-f0-9-]{36}$/)
+  await expect(page.getByRole('heading', { name: 'Synthetic Browser Age Trial' })).toBeVisible()
 
   await page.goto('/screenings/new')
   await selectMatching(page, 'Patient', 'Synthetic Browser Patient')
-  await selectMatching(page, 'Approved trial version', 'Synthetic Browser Age Trial')
+  await selectMatching(page, 'Trial', 'Synthetic Browser Age Trial')
   await page.getByRole('button', { name: 'Run screening' }).click()
   await expect(page.getByRole('heading', { name: 'potentially eligible' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Age 18 to 75 years' })).toBeVisible()
-  await page.getByRole('link', { name: '← Screening history' }).click()
+  await expect(page.getByRole('heading', { name: /Age.*18.*75/i })).toBeVisible()
+  await page.getByRole('link', { name: '← Screenings' }).click()
   await expect(page).toHaveURL(/\/screenings$/)
   await expect(
     page.locator('.history-compact-row').filter({ hasText: 'Synthetic Browser Patient' }),
   ).toBeVisible()
+})
+
+test('trial discovery keeps screening and PDF download available without Gemini', async ({ page }) => {
+  await signIn(page)
+  await page.goto('/research/eligibility')
+  await selectMatching(page, 'Patient', 'Synthetic Ada Mercer')
+  await page.getByRole('button', { name: 'Find relevant trials' }).click()
+  await expect(page.getByText('Gemini summaries are disabled.')).toBeVisible()
+  await page.getByRole('button', { name: 'Run screening' }).click()
+  await expect(page.getByRole('heading', { name: 'Eligibility evidence' })).toBeVisible()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download report' }).click()
+  expect((await download).suggestedFilename()).toMatch(/\.pdf$/)
 })
 
 test('seeded mixed batch renders six linked evidence cells', async ({ page }) => {
@@ -78,7 +97,7 @@ test('seeded mixed batch renders six linked evidence cells', async ({ page }) =>
   await expect(page.getByRole('table')).toBeVisible()
   await expect(page.locator('.matrix-cell')).toHaveCount(6)
   await page.locator('.matrix-cell').first().click()
-  await expect(page.getByRole('heading', { name: 'Criteria' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Eligibility evidence' })).toBeVisible()
 })
 
 test('trial text import is corrected, approved, screened, and explained', async ({ page }) => {
@@ -90,30 +109,37 @@ test('trial text import is corrected, approved, screened, and explained', async 
     'Phase: Phase 2\n' +
     'Inclusion Criteria:\n- Age 18 to 75 years',
   )
-  await page.getByRole('button', { name: 'Analyze for review' }).click()
+  await page.getByRole('button', { name: 'Continue to review' }).click()
   const title = page.getByRole('textbox', { name: 'Trial title' })
   await title.fill('Synthetic Corrected Import Trial')
-  await page.getByRole('button', { name: 'Approve and create trial' }).click()
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.getByRole('button', { name: 'Continue to exclusions', exact: true }).click()
+  await page.getByRole('button', { name: 'Review trial', exact: true }).click()
+  await page.getByRole('button', { name: 'Create trial', exact: true }).click()
+  await expect(page).toHaveURL(/\/trials\/[a-f0-9-]{36}$/)
   await expect(page.getByRole('heading', { name: 'Synthetic Corrected Import Trial' })).toBeVisible()
-  await page.getByRole('button', { name: 'Approve version' }).click()
 
+  await page.getByRole('button', { name: 'Save protocol' }).click()
+  await expect(page.getByText('Protocol saved', { exact: true })).toBeVisible()
   await page.goto('/screenings/new')
   await selectMatching(page, 'Patient', 'Synthetic Ada Mercer')
-  await selectMatching(page, 'Approved trial version', 'Synthetic Corrected Import Trial')
+  await selectMatching(page, 'Trial', 'Synthetic Corrected Import Trial')
   await page.getByRole('button', { name: 'Run screening' }).click()
   await expect(page.getByRole('heading', { name: 'potentially eligible' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Age 18 to 75 years' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Age.*18.*75/i })).toBeVisible()
 })
 
 test('generated text PDF remains reviewable before patient approval', async ({ page }) => {
   await signIn(page)
   await page.goto('/imports/new?kind=patient')
-  await page.getByRole('radio', { name: 'Upload PDF' }).check()
+  await page.getByRole('button', { name: 'Choose PDF' }).click()
   await page.getByLabel('PDF document').setInputFiles('/tmp/trialsync-phase8.pdf')
-  await page.getByRole('button', { name: 'Analyze for review' }).click()
-  await expect(page.getByRole('heading', { name: 'Review extracted patient candidates' })).toBeVisible()
-  await expect(page.getByText('Synthetic PDF Rowan', { exact: false }).first()).toBeVisible()
-  await page.getByRole('button', { name: 'Approve and create patient' }).click()
+  await page.getByRole('button', { name: 'Continue to review' }).click()
+  await expect(page.getByLabel('Display name')).toHaveValue('Synthetic PDF Rowan')
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.getByRole('button', { name: 'Review patient', exact: true }).click()
+  await page.getByRole('button', { name: 'Create patient', exact: true }).click()
+  await expect(page).toHaveURL(/\/patients\/[a-f0-9-]{36}$/)
   await expect(page.getByRole('heading', { name: 'Synthetic PDF Rowan' })).toBeVisible()
   await expect(page.getByText('Imported document p.1').first()).toBeVisible()
 })
@@ -141,10 +167,12 @@ test('needs-review conversation supports keyboard, retry, citations, refusal, an
   expect(seededScreeningId).toBeTruthy()
   await page.goto(`/screenings/${seededScreeningId}`)
   await expect(page.getByRole('heading', { name: 'needs review', exact: true })).toBeVisible()
+  await page.locator('.assistant-disclosure > summary').click()
   await expect(page.getByText('Result explanation').first()).toBeVisible()
   await expect(page.getByRole('link', { name: /Criterion evidence · Age 18 to 75 years/ }).first()).toBeVisible()
   await page.reload()
-  await expect(page.getByText('A date of birth is required to calculate age')).toBeVisible()
+  await page.locator('.assistant-disclosure > summary').click()
+  await expect(page.getByText('Result explanation').first()).toBeVisible()
 
   const suggestions = page.getByLabel('Suggested questions').getByRole('button')
   await expect(suggestions).toHaveCount(3)
@@ -181,12 +209,11 @@ test('needs-review conversation supports keyboard, retry, citations, refusal, an
 
   const citation = page.getByRole('link', { name: /Criterion evidence · Age 18 to 75 years/ }).last()
   await citation.click()
-  const criterion = page.locator('article:target')
+  const criterion = page.locator('details:target')
   await expect(criterion).toBeFocused()
-  const returnLink = criterion.getByRole('link', { name: 'Back to the result assistant' })
-  await expect(returnLink).toBeVisible()
-  await returnLink.click()
-  await expect(page.locator('#screening-chat-panel')).toBeFocused()
+  await expect(criterion).toHaveAttribute('open', '')
+  await composer.focus()
+  await expect(composer).toBeFocused()
 
   await composer.fill('Should this participant enroll?')
   await composer.press('Enter')
@@ -203,27 +230,27 @@ test('loading, empty, error, evaluation, focus, and unknown states remain respon
   await signIn(page)
 
   let releaseHistory: (() => void) | undefined
-  await page.route('**/api/v1/screenings', async (route) => {
+  await page.route('**/api/v1/overview', async (route) => {
     await new Promise<void>((resolve) => { releaseHistory = resolve })
-    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ eligibility: { total: 0 } }) })
   })
   await page.reload()
-  await expect(page.getByText('Loading workspace summary…')).toBeVisible()
+  await expect(page.getByLabel('Loading overview')).toBeVisible()
   await page.screenshot({ path: 'test-results/dashboard-loading.png', fullPage: true })
   releaseHistory?.()
-  await expect(page.getByText('No saved screenings')).toBeVisible()
+  await expect(page.getByText('No screening activity yet')).toBeVisible()
   await page.screenshot({ path: 'test-results/dashboard-empty.png', fullPage: true })
 
-  await page.unroute('**/api/v1/screenings')
-  await page.route('**/api/v1/screenings', (route) => route.fulfill({
+  await page.unroute('**/api/v1/overview')
+  await page.route('**/api/v1/overview', (route) => route.fulfill({
     status: 503,
     contentType: 'application/json',
     body: JSON.stringify({ error: { code: 'VISUAL_REVIEW', message: 'Synthetic review error' } }),
   }))
   await page.reload()
-  await expect(page.getByRole('alert')).toHaveText('Dashboard data could not be loaded.')
+  await expect(page.getByRole('alert')).toContainText('Dashboard data could not be loaded.')
   await page.screenshot({ path: 'test-results/dashboard-error.png', fullPage: true })
-  await page.unroute('**/api/v1/screenings')
+  await page.unroute('**/api/v1/overview')
 
   await page.goto('/help')
   const helpLink = page.getByRole('link', { name: 'Help' })
@@ -262,6 +289,7 @@ test('loading, empty, error, evaluation, focus, and unknown states remain respon
   expect(seededScreeningId).toBeTruthy()
   await page.goto(`/screenings/${seededScreeningId}`)
   await expect(page.getByRole('heading', { name: 'needs review', exact: true })).toBeVisible()
+  await page.locator('.evaluation-unknown > summary').first().click()
   await expect(page.getByText('Required information is not recorded.').first()).toBeVisible()
   await page.screenshot({ path: 'test-results/screening-unknown-narrow.png', fullPage: true })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)

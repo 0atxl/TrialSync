@@ -1,27 +1,7 @@
 # TrialSync Research Extension: Phased Implementation Plan
 
-**Date:** 2026-07-24
-**Status:** R0 was revised and re-locked on 2026-07-26. R1 completed on 2026-08-02, and
-R2 CI completed on 2026-08-02; automated CD remains deferred. R3 is complete and accepted:
-the 20-enrollment smoke, 400-enrollment demo, and 4,000-enrollment experiment artifacts pass the
-declared schema, linkage, chronology, censoring, split, and leakage checks. R4's manual Kaggle
-experiment completed on 2026-08-15 with dummy, logistic-regression, XGBoost, and LightGBM
-comparisons, bootstrap uncertainty, SHAP explanations, and a local MLflow model record. The
-original frozen validation rule selected LightGBM; historical XGBoost (`xgboost-05`) was the
-initial user-selected R5 runtime/product model based on the reviewed comparison. Neither XGBoost
-version is described as validation-selected. The committed R4 experiment report records the selection,
-metrics, uncertainty, SHAP, reproducibility metadata, and R5 handoff.
-The later separately reviewed controlled-synthetic v2 bundle supplies the active runtime model
-`dropout-xgboost-06-v1` (`xgboost-06`), feature contract `r4-day30-features-v2`, threshold `0.445`,
-and day-90 horizon. `xgboost-06` was not part of the original R4 comparison and was reviewed and
-user-selected for directional realism. Its metrics remain limited to that controlled synthetic task and are
-not clinical or real-world validation.
-The user approved R5A, a product-wide frontend experience redesign, on 2026-08-25. R5A follows the
-implemented R5/R6 integration. On 2026-10-27 the user explicitly authorized completing the existing
-uncommitted R7 work, while excluding system-wide smoke and E2E tests. The user then selected Google's
-direct Gemini API after standalone Geminicon failed Temporary Chat activation. R7 implementation,
-focused checks, and one live Flash-Lite summary are verified; final visual acceptance remains.
-**Relationship to the current application:** Incremental extension after the completed deterministic TrialSync workflow. This plan does not replace the existing architecture or reopen completed rebuild phases.
+The implemented research tools include dropout prediction, cohort analysis, and trial discovery.
+See the README and linked research reports for runtime configuration and evaluation evidence.
 
 ## 1. Purpose
 
@@ -83,27 +63,9 @@ The following capabilities already exist and should not be rebuilt:
 - Synthetic demo seeds, held-out fixture evaluation, browser workflows, and dependency audits.
 - Backend and frontend Dockerfiles plus development and production Compose configurations.
 
-Known extension gaps:
-
-- GitHub Actions CI is implemented; automated CD is deferred and manual Compose deployment
-  remains the current delivery path.
-- R3 is accepted and complete. Its generator, schema contract, smoke/demo/experiment artifacts,
-  EDA, dataset card, feature dictionary, linkage manifest, leakage audit, and checksums are frozen.
-- R4's offline experiment and repository-facing report are complete. The historical LightGBM
-  validation selection, XGBoost comparison, bootstrap intervals, SHAP artifacts, and MLflow record
-  are documented; R5 packages the user-selected XGBoost runtime artifact without retraining.
-- R5 packaging, inference, and API foundations exist, but their uncommitted training-row linkage
-  must be replaced by the approved platform enrollment/event/follow-up contract before frontend
-  integration.
-- R6's sealed reference cohort, DBSCAN reports, exact FAISS indexes, and artifact read APIs exist,
-  but saved-screening projection and out-of-sample query bridges remain.
-- No integrated research-tools UI yet; dropout, cohort context, and similarity must be independently
-  selectable from a saved screening.
-- R7 now has a LangChain eligibility-criteria retriever, Gemini/Geminicon structured-summary
-  providers, and offline retrieval/contract evaluation. The selected direct Google API generated a
-  schema-valid, citation-valid fictional summary using `gemini-3.5-flash-lite` on 2026-10-27.
-  Generated-claim grounding across a dataset is not measured by the offline contract fixtures.
-- No research-extension evaluation/reporting package.
+Saved screenings support dropout follow-up and projection into the reference cohort.
+Trial discovery ranks approved criteria locally and uses direct Gemini 3.5 Flash-Lite
+for optional summaries. Live claim grounding across a dataset remains unmeasured.
 
 ## 3. Fixed decisions
 
@@ -261,13 +223,6 @@ uses a different screening-derived patient cohort and does not depend on the dro
 R7 is independent of both research datasets and uses the existing approved trial versions as
 its retrieval corpus, but implementation is intentionally sequenced after R5A so its frontend is
 built into the accepted information architecture rather than the superseded interface.
-
-### Current implementation order
-
-The R5/R6 backend and initial frontend integration are implemented. R5A's remaining review and
-polish follow its dedicated plan. The user authorized completing the already implemented R7
-integration on 2026-10-27, ultimately selecting the direct Google Gemini API; system-wide smoke
-and E2E tests are excluded from this task. This does not imply final R5A or R8 acceptance.
 
 ## 6. Phase R0 — Scope lock and research protocol
 
@@ -1834,7 +1789,7 @@ Commits are phase checkpoints, not permission to combine several phases into one
 | R5. Research-risk API/UI | In progress | User selected the XGBoost runtime model and requested a full platform enrollment/event integration contract, 2026-08-21 | Active `xgboost-06`/v2 packaging, append-only baseline correction, explicit streak inputs, immutable day-30 snapshots, prediction APIs, saved-screening readiness/prediction/SHAP frontend, and Trial Recruitment Overview implemented; final browser-based visual review remains |
 | R6. Screening-derived DBSCAN/FAISS cohorts | In progress | User selected cohort analytics, authorized V3, and requested saved-screening integration | V3.1 passed review; saved-screening projection, external DBSCAN association, exact external-vector FAISS query, independent saved-screening cohort/similarity views, and population Cohort Atlas implemented; final browser-based visual review remains |
 | R5A. Frontend experience redesign | Awaiting review | User approved the R5A direction and accepted R5A-0 through R5A-2 plus the bounded shared-CSS audit, 2026-08-25 | R5A-3 unified patient/trial manual and import entry, inline catalog/terminology assistance, and common review steps implemented; frontend tests, lint, typecheck, build, and focused backend ingestion/catalog tests pass; desktop and narrow-laptop/tablet visual review remains |
-| R7. LangChain/Gemini eligibility RAG | Awaiting review | User authorized completion with focused checks only and selected Google's direct Gemini API, 2026-10-27 | Owner-scoped retrieval, complete candidate expansion, validated summaries, stored-summary reuse, total provider deadlines, deterministic screening launch, 20 unit/3 API/2 UI tests, focused lint/type checks, and frontend build pass. One live fictional summary with gemini-3.5-flash-lite passed schema and criterion-citation validation in 2.68 seconds. Final visual review remains; no system-wide smoke or E2E tests were run. |
+| R7. LangChain/Gemini eligibility RAG | Implemented | Direct Gemini API | See [trial discovery](../docs/r7-eligibility-rag.md) for evaluation and limitations. |
 | R8. Evaluation/final delivery | Approved | User selected supporting engineering/evaluation, 2026-07-26 | |
 
 Allowed statuses: `Awaiting review`, `Approved`, `Revise`, `Not authorized`, `In progress`, `Blocked`, `Complete`, `Skipped`, or `Deferred`.

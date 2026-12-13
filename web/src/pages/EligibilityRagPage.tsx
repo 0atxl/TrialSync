@@ -53,8 +53,13 @@ function CandidateResult({ candidate, summary, run, screening, onScreen }: {
 }) {
   return <article id="rag-trial-review" className="rag-candidate" aria-labelledby="rag-trial-title">
     <header className="rag-candidate-heading">
-      <div><span className="rag-rank-label">Trial {candidate.rank} of {run.candidates.length}</span><h2 id="rag-trial-title">{candidate.trial_title}</h2><p>{candidate.registry_id} · {candidate.criteria.length} criteria to review</p></div>
-      <Link className="text-button" to={`/trials/${candidate.trial_id}`}>Open trial <ArrowRight size={14} aria-hidden="true" /></Link>
+      <div><span className="rag-rank-label">Trial {candidate.rank} of {run.candidates.length}</span><h2 id="rag-trial-title">{candidate.trial_title}</h2><p>{candidate.registry_id} · {candidate.criteria.length} {candidate.criteria.length === 1 ? 'criterion' : 'criteria'} to review</p></div>
+      <div className="rag-actions">
+        <button className="primary-button" disabled={screening} onClick={() => void onScreen(run.id, candidate.trial_version_id)}>
+          {screening ? 'Running screening…' : 'Run screening'} <ArrowRight size={16} aria-hidden="true" />
+        </button>
+        <Link className="text-button" to={`/trials/${candidate.trial_id}`}>Open trial <ArrowRight size={14} aria-hidden="true" /></Link>
+      </div>
     </header>
     {summary ? <section className="rag-generated" aria-label="Eligibility summary">
       <h3>Eligibility summary</h3>
@@ -77,12 +82,6 @@ function CandidateResult({ candidate, summary, run, screening, onScreen }: {
         <span>{criterionLabel(criterion)}</span><p>{criterion.source_text}</p>
       </li>)}</ol>
     </details>
-    <footer>
-      <p><strong>Ready to check eligibility?</strong><span>Screening checks every criterion against the recorded evidence.</span></p>
-      <button className="primary-button" disabled={screening} onClick={() => void onScreen(run.id, candidate.trial_version_id)}>
-        {screening ? 'Running screening…' : 'Run screening'} <ArrowRight size={16} aria-hidden="true" />
-      </button>
-    </footer>
     <TechnicalDetails>
       <dl className="technical-details-list">
         <div><dt>Retrieval score</dt><dd>{candidate.retrieval_score.toFixed(3)}</dd></div>
@@ -160,7 +159,7 @@ export function EligibilityRagPage() {
         </select></div>
       {selectedPatient ? <section className="rag-patient-context" aria-label="Selected patient context">
         <UserRound size={18} aria-hidden="true" />
-        <div><strong>{selectedPatient.display_name || 'Unnamed patient'}</strong><p>{selectedPatient.date_of_birth ? `Born ${formatDate(selectedPatient.date_of_birth)}` : 'Birth date not recorded'} · {selectedPatient.sex || 'Sex not recorded'} · {selectedPatient.facts.length} clinical details</p></div>
+        <div><strong>{selectedPatient.display_name || 'Unnamed patient'}</strong><p>{selectedPatient.date_of_birth ? `Born ${formatDate(selectedPatient.date_of_birth)}` : 'Birth date not recorded'} · {selectedPatient.sex || 'Sex not recorded'} · {selectedPatient.facts.length} clinical {selectedPatient.facts.length === 1 ? 'detail' : 'details'}</p></div>
         <Link to={`/patients/${selectedPatient.id}`}>Review patient</Link>
       </section> : null}
       <button className="primary-button" disabled={!selected || screening || state === 'loading' || state === 'matching'} onClick={() => void match()}><Search size={16} aria-hidden="true" />{state === 'matching' ? 'Finding trials…' : 'Find relevant trials'}</button>
@@ -174,7 +173,7 @@ export function EligibilityRagPage() {
     {run && run.candidates.length === 0 ? <StateMessage state="empty" title="No relevant trials found"><p>No approved trial criteria matched this record. Review the patient’s clinical details or add trial criteria, then try again.</p><Link to="/trials">Review trials <ArrowRight size={14} aria-hidden="true" /></Link></StateMessage> : null}
     {run && candidate ? <>
       <div className="rag-results-heading"><h2>{run.candidates.length} relevant {run.candidates.length === 1 ? 'trial' : 'trials'}</h2><p>Suggestions support review. Screening determines the recorded eligibility result.</p></div>
-      {run.citation_status !== 'validated' ? <div className="rag-summary-notice" role="status"><Info size={17} aria-hidden="true" /><div><strong>Summary unavailable</strong><p>Trial ranking is still available. Review the criteria or try again later.</p>{run.provider === 'gemini_web_gateway' && run.provider_message ? <p>{run.provider_message}</p> : null}</div></div> : null}
+      {run.citation_status !== 'validated' ? <div className="rag-summary-notice" role="status"><Info size={17} aria-hidden="true" /><div><strong>{run.provider_message || 'Summary unavailable'}</strong><p>Trial ranking is still available. Review the criteria or try again later.</p></div></div> : null}
       <div className="rag-workspace">
         <p className="visually-hidden" role="status">Reviewing {candidate.trial_title}</p>
         <nav className="rag-shortlist" aria-label="Relevant trials">

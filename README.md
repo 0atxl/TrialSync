@@ -374,9 +374,13 @@ The command creates one catalog administrator, 20 patients, 15 approved trials a
 It leaves an existing admin workspace and all other accounts untouched. Production mode disables seeding.
 
 Sign in as `admin@trialsync.example` with `AdminWorkspace2026!`.
-That account can open **Catalog administration** from the account menu. It can add local
-conditions, medications, and fixed-unit observations, choose whether they are
-available for trial criteria, and retire or restore them. Retiring a concept only
+On localhost, **Fill admin login** fills both fields for the seeded account. Vite development
+and Compose builds with `TRIALSYNC_ENVIRONMENT=development` include these public fixture
+credentials. Use a production build for shared deployments.
+
+Open **Catalog administration** from the account menu to search by name, code, unit or guidance.
+Use **Add term** to look up a condition, medication or lab result. **Edit** changes the display
+name, entry guidance or trial availability. Filter by **Retired** to restore a term. Retiring a concept only
 stops new entry; it never rewrites saved facts, criteria, or screening evidence.
 
 The `/help` route summarizes the supported workflow, data boundary, and keyboard

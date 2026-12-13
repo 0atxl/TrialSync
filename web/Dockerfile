@@ -8,6 +8,7 @@ RUN npm ci
 COPY web ./
 ARG VITE_API_BASE_URL=/api/v1
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+ARG VITE_WORKSPACE_ENV=production
 RUN npm run build
 
 FROM nginx:1.29-alpine AS runtime

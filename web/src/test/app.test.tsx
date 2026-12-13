@@ -255,11 +255,11 @@ describe('TrialSync Phase 5 screening workflow', () => {
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })
 
-  it('fills only the admin email on request', async () => {
+  it('fills the local admin login without submitting', async () => {
     renderRoute('/login')
-    await userEvent.click(screen.getByRole('button', { name: 'Use admin email' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Fill admin login' }))
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('admin@trialsync.example')
-    expect(screen.getByLabelText('Password')).toHaveValue('')
+    expect(screen.getByLabelText('Password')).toHaveValue('AdminWorkspace2026!')
   })
 
   it('reveals and hides the login password without changing its value', async () => {
@@ -465,15 +465,41 @@ describe('TrialSync Phase 5 screening workflow', () => {
     renderRoute('/catalog')
     expect(await screen.findByRole('heading', { name: 'Clinical catalog' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Catalog administration' })).toHaveAttribute('aria-current', 'page')
+    await userEvent.click(await screen.findByRole('button', { name: 'Add term' }))
     await userEvent.type(screen.getByLabelText('Display name'), 'C-reactive protein')
     await userEvent.selectOptions(screen.getByLabelText('Category'), 'observation')
     await userEvent.type(screen.getByLabelText('Fixed unit'), 'mg/L')
-    await userEvent.click(screen.getByRole('button', { name: 'Add clinical detail' }))
-    expect(await screen.findByText('Clinical detail added')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save term' }))
+    expect(await screen.findByText('Term added')).toBeInTheDocument()
     const request = fetchMock.mock.calls.find(([, options]) => options?.method === 'POST')
     expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
       display_label: 'C-reactive protein', fact_type: 'observation', fixed_unit: 'mg/L',
     })
+  })
+
+  it('filters catalog terms and changes trial availability without altering the unit', async () => {
+    authenticate(true)
+    const term = {
+      id: 'c1', display_label: 'Glucose', key: 'glucose', fact_type: 'observation',
+      fixed_unit: 'mg/dL', help_text: 'Enter the measured value.', active: true, screening_supported: true,
+    }
+    const fetchMock = vi.fn((_: string, options?: RequestInit) => Promise.resolve(
+      json(options?.method === 'PATCH' ? { ...term, screening_supported: false } : [term]),
+    ))
+    vi.stubGlobal('fetch', fetchMock)
+    renderRoute('/catalog')
+    await userEvent.type(await screen.findByLabelText('Search terms'), 'mg/dL')
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Glucose' }))
+    expect(screen.getByLabelText('Fixed unit')).toBeDisabled()
+    await userEvent.click(screen.getByRole('checkbox', { name: /Allow in trial criteria/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByText('Patients only')).toBeInTheDocument()
+    const patch = fetchMock.mock.calls.find(([, options]) => options?.method === 'PATCH')
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({
+      display_label: term.display_label, help_text: term.help_text, screening_supported: false,
+    })
+    await userEvent.selectOptions(screen.getByLabelText('Availability'), 'trials')
+    expect(screen.getByText('No matching terms')).toBeInTheDocument()
   })
 
   it('requires an administrator to select a terminology suggestion before saving it locally', async () => {
@@ -493,12 +519,13 @@ describe('TrialSync Phase 5 screening workflow', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderRoute('/catalog')
     await screen.findByRole('heading', { name: 'Clinical catalog' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Add term' }))
     await userEvent.type(screen.getByLabelText('Display name'), 'metformin')
     await userEvent.selectOptions(screen.getByLabelText('Category'), 'medication')
-    await userEvent.click(screen.getByRole('button', { name: 'Find RxNorm suggestion' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Search RxNorm' }))
     await userEvent.click(await screen.findByRole('button', { name: /metformin.*RxNorm.*6809/i }))
-    expect(screen.getByText(/RxNorm code 6809 selected/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Add clinical detail' }))
+    expect(screen.getByText(/RxNorm · 6809/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save term' }))
     const request = fetchMock.mock.calls.find(([, options]) => options?.method === 'POST')
     expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
       terminology_system: 'rxnorm', terminology_code: '6809',

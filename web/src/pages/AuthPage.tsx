@@ -35,6 +35,8 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
     }
   }
 
+  const localDemo = (import.meta.env.DEV || import.meta.env.VITE_WORKSPACE_ENV === 'development')
+    && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
   const isLogin = mode === 'login'
 
   return (
@@ -107,13 +109,19 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             </div>
           </div>
 
-          {isLogin && (
+          {isLogin && localDemo && (
             <button
               className="sample-data-button"
               type="button"
-              onClick={() => setEmail('admin@trialsync.example')}
+              disabled={busy}
+              onClick={() => {
+                setEmail('admin@trialsync.example')
+                setPassword('AdminWorkspace2026!')
+                setShowPassword(false)
+                setError('')
+              }}
             >
-              Use admin email
+              Fill admin login
             </button>
           )}
 

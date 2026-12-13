@@ -1,34 +1,163 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Plus, Search } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
-import {
-  ApiError,
-  apiRequest,
-  type ClinicalConcept,
-  type TerminologySuggestion,
-  type TerminologySuggestionResponse,
-} from '../api/client'
+import { ApiError, apiRequest, type ClinicalConcept, type TerminologySuggestion, type TerminologySuggestionResponse } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { useToast } from '../components/ToastProvider'
+import { StateMessage } from '../components/UiPrimitives'
 
-type NewConcept = {
-  display_label: string
-  fact_type: ClinicalConcept['fact_type']
-  fixed_unit: string
-  screening_supported: boolean
-  help_text: string
-  terminology_system: TerminologySuggestion['source'] | null
-  terminology_code: string | null
-}
+type Category = ClinicalConcept['fact_type']
+const categories = { condition: 'Condition', medication: 'Medication', observation: 'Lab or observation' }
+const sources = { condition: 'NLM', medication: 'RxNorm', observation: 'LOINC' }
+const categoryOptions = Object.entries(categories).map(([value, label]) =>
+  <option key={value} value={value}>{label}</option>,
+)
 
-const emptyConcept: NewConcept = {
-  display_label: '',
-  fact_type: 'condition',
-  fixed_unit: '',
-  screening_supported: true,
-  help_text: '',
-  terminology_system: null,
-  terminology_code: null,
+function TermEditor({ term, initialCategory, initialName, onClose, onSaved }: {
+  term: ClinicalConcept | null
+  initialCategory: Category
+  initialName: string
+  onClose: () => void
+  onSaved: (saved: ClinicalConcept) => void
+}) {
+  const { token } = useAuth()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const lookup = useRef<AbortController | null>(null)
+  const [name, setName] = useState(term?.display_label ?? initialName)
+  const [category, setCategory] = useState(term?.fact_type ?? initialCategory)
+  const [unit, setUnit] = useState(term?.fixed_unit ?? '')
+  const [guidance, setGuidance] = useState(term?.help_text ?? '')
+  const [screening, setScreening] = useState(term?.screening_supported ?? true)
+  const [selected, setSelected] = useState<TerminologySuggestion | null>(null)
+  const [suggestions, setSuggestions] = useState<TerminologySuggestion[]>([])
+  const [notice, setNotice] = useState('')
+  const [searching, setSearching] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [retiring, setRetiring] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const element = dialog.current!
+    if (element.showModal) element.showModal()
+    else element.setAttribute('open', '')
+    element.querySelector('input')?.focus()
+    return () => {
+      lookup.current?.abort()
+      element.close?.()
+    }
+  }, [])
+
+  function clearLookup() {
+    lookup.current?.abort()
+    setSearching(false)
+    setSelected(null)
+    setSuggestions([])
+    setNotice('')
+  }
+
+  async function search() {
+    clearLookup()
+    const controller = new AbortController()
+    lookup.current = controller
+    setSearching(true)
+    try {
+      const result = await apiRequest<TerminologySuggestionResponse>(
+        `/clinical-concepts/suggestions?query=${encodeURIComponent(name.trim())}&fact_type=${category}`,
+        { signal: controller.signal }, token,
+      )
+      if (controller.signal.aborted) return
+      setSuggestions(result.suggestions)
+      setNotice(result.unavailable_sources.join(' ') || (result.suggestions.length ? '' : 'No matches found. You can still save this term manually.'))
+    } catch {
+      if (!controller.signal.aborted) setNotice('Lookup unavailable. You can still save this term manually.')
+    } finally {
+      if (!controller.signal.aborted) setSearching(false)
+    }
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (saving) return
+    setSaving(true)
+    setError('')
+    const action = term && (retiring || !term.active) ? (term.active ? 'retire' : 'restore') : ''
+    const fields = {
+      display_label: name.trim(),
+      help_text: guidance.trim() || null,
+      screening_supported: screening,
+    }
+    try {
+      const path = term ? `/clinical-concepts/${term.id}` : '/clinical-concepts'
+      const saved = await apiRequest<ClinicalConcept>(action ? `${path}/${action}` : path, {
+        method: term && !action ? 'PATCH' : 'POST',
+        body: action ? undefined : JSON.stringify(term ? fields : {
+          ...fields, fact_type: category, fixed_unit: unit.trim() || null,
+          terminology_system: selected?.source ?? null, terminology_code: selected?.code ?? null,
+        }),
+      }, token)
+      onSaved(saved)
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : 'Could not save this change. Try again.')
+      setSaving(false)
+    }
+  }
+
+  const lifecycle = term && (retiring || !term.active)
+  const incomplete = !name.trim() || (category === 'observation' && !unit.trim()) || (term && !guidance.trim())
+  return <dialog className="confirmation-dialog catalog-editor" ref={dialog} aria-labelledby="term-title"
+    onCancel={(event) => { event.preventDefault(); if (!saving) onClose() }}>
+    <form onSubmit={submit}>
+      <h2 id="term-title">{lifecycle ? (retiring ? 'Retire term?' : 'Restore term?') : term ? 'Edit term' : 'Add term'}</h2>
+      {lifecycle ? <p><strong>{term.display_label}</strong> {retiring
+        ? 'will disappear from new patient entries and trial criteria. Existing records stay unchanged.'
+        : `will be available again in ${screening ? 'patient records and trial criteria' : 'patient records only'}.`}</p> :
+        <fieldset disabled={saving}>
+          <label>Display name<input value={name} maxLength={120} required onChange={e => { clearLookup(); setName(e.target.value) }} /></label>
+          <div className="catalog-fields">
+            <label>Category<select disabled={!!term} value={category} onChange={e => {
+              clearLookup()
+              setCategory(e.target.value as Category)
+              setUnit('')
+            }}>{categoryOptions}</select></label>
+            {category === 'observation' && <label>Fixed unit<input disabled={!!term} value={unit} required maxLength={40} placeholder="e.g. mg/L" onChange={e => setUnit(e.target.value)} /></label>}
+          </div>
+          {!term && <div className="terminology-lookup">
+            <button className="text-button" type="button" disabled={searching || name.trim().length < 2 || name.trim().length > 100} onClick={() => void search()}>
+              <Search size={14} aria-hidden="true" /> {searching ? 'Searching…' : `Search ${sources[category]}`}
+            </button>
+            {notice && <p role="status">{notice}</p>}
+            {suggestions.length > 0 && <div className="terminology-suggestions">{suggestions.map(item =>
+              <button type="button" key={item.code} onClick={() => {
+                setName(item.display_label)
+                if (category === 'observation') setUnit(item.fixed_unit ?? '')
+                if (item.source !== 'conditions') setSelected(item)
+                setSuggestions([])
+                setNotice(item.source === 'conditions' ? 'Condition name selected.' : `${sources[category]} · ${item.code}`)
+              }}>
+                <strong>{item.display_label}</strong>
+                <span>{sources[category]} · {item.code}{item.fixed_unit && ` · ${item.fixed_unit}`}</span>
+                {item.detail && <small>{item.detail}</small>}
+              </button>)}</div>}
+          </div>}
+          <label>Entry guidance<textarea rows={2} maxLength={300} required={!!term} value={guidance} onChange={e => setGuidance(e.target.value)} placeholder={term ? "Instructions for entering this term" : "Optional instructions for entering this term"} /></label>
+          <label className="catalog-checkbox">
+            <input type="checkbox" checked={screening} onChange={e => setScreening(e.target.checked)} />
+            <span>Allow in trial criteria<small>Patient records can always use active terms.</small></span>
+          </label>
+        </fieldset>}
+      {error && <div className="form-error" role="alert">{error}</div>}
+      <div className="catalog-actions">
+        {term?.active && !retiring && <button className="text-button danger" type="button" disabled={saving} onClick={() => { setError(''); setRetiring(true) }}>Retire term</button>}
+        <button className="secondary-button" type="button" disabled={saving} onClick={() => {
+          if (retiring) { setRetiring(false); setError('') } else onClose()
+        }}>{retiring ? 'Back' : 'Cancel'}</button>
+        <button className={retiring ? 'danger-button' : 'primary-button'} type="submit" disabled={saving || (!lifecycle && !!incomplete)}>
+          {saving ? 'Saving…' : retiring ? 'Confirm retirement' : lifecycle ? 'Restore term' : term ? 'Save changes' : 'Save term'}
+        </button>
+      </div>
+    </form>
+  </dialog>
 }
 
 export function CatalogManagementPage() {
@@ -36,170 +165,75 @@ export function CatalogManagementPage() {
   const { showToast } = useToast()
   const [concepts, setConcepts] = useState<ClinicalConcept[]>([])
   const [query, setQuery] = useState('')
-  const [showRetired, setShowRetired] = useState(false)
-  const [draft, setDraft] = useState<NewConcept>(emptyConcept)
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [changingId, setChangingId] = useState('')
-  const [suggestions, setSuggestions] = useState<TerminologySuggestion[]>([])
-  const [suggestionNotice, setSuggestionNotice] = useState('')
-  const [suggesting, setSuggesting] = useState(false)
+  const [category, setCategory] = useState<Category | ''>('')
+  const [status, setStatus] = useState('active')
+  const [editor, setEditor] = useState<ClinicalConcept | 'new' | null>(null)
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
 
   const load = useCallback(async () => {
-    setLoading(true)
+    if (!user?.is_catalog_admin) return
+    setState('loading')
     try {
       setConcepts(await apiRequest<ClinicalConcept[]>('/clinical-concepts', {}, token))
-      setError('')
-    } catch (exception) {
-      setError(
-        exception instanceof ApiError && exception.status === 403
-          ? 'This account is not allowed to manage the shared clinical catalog.'
-          : 'The clinical catalog could not be loaded.',
-      )
-    } finally {
-      setLoading(false)
+      setState('ready')
+    } catch {
+      setState('error')
     }
-  }, [token])
+  }, [token, user?.is_catalog_admin])
 
   useEffect(() => { void load() }, [load])
-
-  const visible = useMemo(() => {
-    const term = query.trim().toLowerCase()
-    return concepts.filter((concept) =>
-      (showRetired || concept.active) &&
-      (!term || `${concept.display_label} ${concept.key} ${concept.help_text}`.toLowerCase().includes(term)),
-    )
-  }, [concepts, query, showRetired])
-
-  const createConcept = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (saving) return
-    setSaving(true)
-    try {
-      const created = await apiRequest<ClinicalConcept>('/clinical-concepts', {
-        method: 'POST',
-        body: JSON.stringify({
-          display_label: draft.display_label,
-          fact_type: draft.fact_type,
-          fixed_unit: draft.fact_type === 'observation' ? draft.fixed_unit || null : null,
-          screening_supported: draft.screening_supported,
-          help_text: draft.help_text || null,
-          terminology_system: draft.terminology_system,
-          terminology_code: draft.terminology_code,
-        }),
-      }, token)
-      setConcepts((current) => [...current, created])
-      setDraft(emptyConcept)
-      setError('')
-      showToast({
-        variant: 'success',
-        title: 'Clinical detail added',
-        message: `${created.display_label} is now available in patient entry${created.screening_supported ? ' and trial criteria' : ''}.`,
-      })
-    } catch (exception) {
-      const message = exception instanceof ApiError ? exception.message : 'The clinical detail could not be added.'
-      setError(message)
-      showToast({ variant: 'error', title: 'Clinical detail not added', message, announce: false })
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const findSuggestions = async () => {
-    if (draft.fact_type === 'condition') {
-      setSuggestions([])
-      setSuggestionNotice('External suggestions currently cover medications and observations.')
-      return
-    }
-    const query = draft.display_label.trim()
-    if (query.length < 2) {
-      setSuggestionNotice('Enter at least two characters in Display name before searching.')
-      return
-    }
-    setSuggesting(true)
-    setSuggestionNotice('')
-    try {
-      const response = await apiRequest<TerminologySuggestionResponse>(
-        `/clinical-concepts/suggestions?query=${encodeURIComponent(query)}&fact_type=${draft.fact_type}`,
-        {},
-        token,
-      )
-      setSuggestions(response.suggestions)
-      setSuggestionNotice(response.unavailable_sources.join(' '))
-    } catch {
-      setSuggestions([])
-      setSuggestionNotice('Suggestions could not be loaded. You can still add a local detail manually.')
-    } finally {
-      setSuggesting(false)
-    }
-  }
-
-  const selectSuggestion = (suggestion: TerminologySuggestion) => {
-    setDraft({
-      ...draft,
-      display_label: suggestion.display_label,
-      fixed_unit: draft.fact_type === 'observation' ? suggestion.fixed_unit ?? draft.fixed_unit : '',
-      terminology_system: suggestion.source,
-      terminology_code: suggestion.code,
-    })
-    setSuggestions([])
-    setSuggestionNotice(`${suggestion.source === 'rxnorm' ? 'RxNorm' : 'LOINC'} code ${suggestion.code} selected. Review the fields, then add the local detail.`)
-  }
-
-  const changeConcept = async (concept: ClinicalConcept, action: 'retire' | 'restore' | 'screening') => {
-    if (changingId) return
-    setChangingId(concept.id)
-    try {
-      const updated = action === 'screening'
-        ? await apiRequest<ClinicalConcept>(`/clinical-concepts/${concept.id}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ screening_supported: !concept.screening_supported }),
-        }, token)
-        : await apiRequest<ClinicalConcept>(`/clinical-concepts/${concept.id}/${action}`, { method: 'POST' }, token)
-      setConcepts((current) => current.map((item) => item.id === updated.id ? updated : item))
-      showToast({
-        variant: 'success',
-        title: action === 'retire' ? 'Clinical detail retired' : action === 'restore' ? 'Clinical detail restored' : 'Trial availability updated',
-        message: action === 'retire'
-          ? `${concept.display_label} is no longer offered for new entries.`
-          : action === 'restore'
-            ? `${concept.display_label} is available for new entries again.`
-            : `${concept.display_label} is ${updated.screening_supported ? 'available' : 'not available'} for trial criteria.`,
-      })
-    } catch {
-      const message = 'The clinical catalog could not be updated. No changes were made.'
-      setError(message)
-      showToast({ variant: 'error', title: 'Catalog update failed', message, announce: false })
-    } finally {
-      setChangingId('')
-    }
-  }
 
   if (!user?.is_catalog_admin) {
     return <section className="route-entry workspace-page narrow-page"><header className="page-heading"><h1>Clinical catalog</h1></header><div className="form-error" role="alert">This account is not allowed to manage the shared clinical catalog.</div><Link className="secondary-button" to="/patients">Back to patients</Link></section>
   }
 
-  return <section className="route-entry workspace-page catalog-page">
-    <header className="page-heading"><h1>Clinical catalog</h1></header>
-    <div className="catalog-management-grid">
-      <form className="catalog-create-panel" onSubmit={createConcept}>
-        <div><p className="eyebrow">Add local detail</p><h2>New clinical concept</h2><p>Use a clear label. TrialSync creates the internal key and safe input controls.</p></div>
-        <label>Display name<input autoFocus value={draft.display_label} onChange={(event) => setDraft({ ...draft, display_label: event.target.value, terminology_system: null, terminology_code: null })} placeholder="e.g. C-reactive protein" required /></label>
-        <label>Category<select value={draft.fact_type} onChange={(event) => { setDraft({ ...draft, fact_type: event.target.value as NewConcept['fact_type'], fixed_unit: '', terminology_system: null, terminology_code: null }); setSuggestions([]); setSuggestionNotice('') }}><option value="condition">Condition</option><option value="medication">Medication</option><option value="observation">Lab or observation</option></select></label>
-        <div className="terminology-lookup"><button className="secondary-button" disabled={suggesting} type="button" onClick={() => void findSuggestions()}>{suggesting ? 'Searching…' : draft.fact_type === 'medication' ? 'Find RxNorm suggestion' : draft.fact_type === 'observation' ? 'Find LOINC suggestion' : 'External lookup unavailable'}</button><small>Suggestions never create a detail automatically. Select one only after reviewing it.</small>{suggestionNotice ? <p role="status">{suggestionNotice}</p> : null}{suggestions.length ? <div className="terminology-suggestions">{suggestions.map((suggestion) => <button key={`${suggestion.source}-${suggestion.code}`} type="button" onClick={() => selectSuggestion(suggestion)}><strong>{suggestion.display_label}</strong><span>{suggestion.source === 'rxnorm' ? 'RxNorm' : 'LOINC'} · {suggestion.code}{suggestion.fixed_unit ? ` · ${suggestion.fixed_unit}` : ''}</span>{suggestion.detail ? <small>{suggestion.detail}</small> : null}</button>)}</div> : null}</div>
-        {draft.fact_type === 'observation' ? <label>Fixed unit<input value={draft.fixed_unit} onChange={(event) => setDraft({ ...draft, fixed_unit: event.target.value })} placeholder="e.g. mg/L" required /></label> : null}
-        <label>Guidance for entry<textarea value={draft.help_text} onChange={(event) => setDraft({ ...draft, help_text: event.target.value })} placeholder="Optional guidance shown while entering this detail." rows={3} /></label>
-        <label className="catalog-checkbox"><input type="checkbox" checked={draft.screening_supported} onChange={(event) => setDraft({ ...draft, screening_supported: event.target.checked })} /><span><strong>Available in trial criteria</strong><small>Turn this off for details that should be recorded but not screened.</small></span></label>
-        <button className="primary-button" disabled={saving} type="submit">{saving ? 'Adding…' : 'Add clinical detail'}</button>
-      </form>
+  const search = query.trim().toLowerCase()
+  const visible = concepts.filter(item => {
+    if (category && item.fact_type !== category) return false
+    if (status === 'retired' ? item.active : !item.active) return false
+    if (status === 'trials' && !item.screening_supported) return false
+    if (status === 'records' && item.screening_supported) return false
+    return [item.display_label, item.key, item.help_text, item.terminology_code, item.fixed_unit]
+      .some(value => value?.toLowerCase().includes(search))
+  })
 
-      <section className="catalog-list-panel" aria-labelledby="catalog-list-heading">
-        <div className="catalog-list-heading"><div><p className="eyebrow">Searchable catalog</p><h2 id="catalog-list-heading">{concepts.filter((item) => item.active).length} active details</h2></div><label className="catalog-retired-toggle"><input type="checkbox" checked={showRetired} onChange={(event) => setShowRetired(event.target.checked)} /> Show retired</label></div>
-        <label className="search-field"><span>Search clinical details</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, key, or guidance" /></label>
-        {error ? <div className="form-error" role="alert"><span>{error}</span><button className="text-button" type="button" onClick={() => void load()}>Try again</button></div> : null}
-        {loading ? <div className="loading-state">Loading shared clinical details…</div> : visible.length === 0 ? <div className="empty-state"><h3>No matching details</h3><p>Try another search or add a local clinical concept.</p></div> : <div className="catalog-concept-list">{visible.map((concept) => <article className={`catalog-concept-row${concept.active ? '' : ' retired'}`} key={concept.id}><div><strong>{concept.display_label}</strong><small>{concept.fact_type} · {concept.input_kind === 'numeric' ? concept.fixed_unit : 'present / absent / unknown'} · {concept.screening_supported ? 'trial criteria enabled' : 'record entry only'}</small><span>{concept.help_text}</span></div><div className="record-actions">{concept.active ? <><button className="text-button" disabled={changingId === concept.id} type="button" onClick={() => void changeConcept(concept, 'screening')}>{concept.screening_supported ? 'Remove from trials' : 'Use in trials'}</button><button className="text-button danger" disabled={changingId === concept.id} type="button" onClick={() => void changeConcept(concept, 'retire')}>Retire</button></> : <button className="text-button" disabled={changingId === concept.id} type="button" onClick={() => void changeConcept(concept, 'restore')}>Restore</button>}</div></article>)}</div>}
-      </section>
-    </div>
+  function saved(item: ClinicalConcept) {
+    setConcepts(current => editor === 'new' ? [item, ...current] : current.map(row => row.id === item.id ? item : row))
+    if (editor === 'new') { setQuery(''); setCategory(''); setStatus('active') }
+    const title = editor === 'new' ? 'Term added' : !item.active ? 'Term retired' : editor?.active ? 'Term updated' : 'Term restored'
+    showToast({ variant: 'success', title, message: item.display_label })
+    setEditor(null)
+  }
+
+  return <section className="route-entry workspace-page catalog-page">
+    <header className="page-heading">
+      <h1>Clinical catalog</h1>
+      <button className="primary-button" disabled={state !== 'ready'} onClick={() => setEditor('new')}><Plus size={16} aria-hidden="true" /> Add term</button>
+    </header>
+    {state === 'loading' ? <StateMessage state="loading" title="Loading terms…" /> :
+      state === 'error' ? <StateMessage state="error" title="Could not load the catalog" action={<button className="secondary-button" onClick={() => void load()}>Try again</button>} /> :
+      <>
+        <div className="list-toolbar catalog-toolbar">
+          <label>Search terms<input type="search" placeholder="Name, code, unit or guidance" value={query} onChange={e => setQuery(e.target.value)} /></label>
+          <label>Filter by category<select value={category} onChange={e => setCategory(e.target.value as Category | '')}><option value="">All categories</option>{categoryOptions}</select></label>
+          <label>Availability<select value={status} onChange={e => setStatus(e.target.value)}>
+            <option value="active">All active terms</option><option value="trials">Trial criteria</option>
+            <option value="records">Patient records only</option><option value="retired">Retired</option>
+          </select></label>
+          <span role="status">{visible.length} {visible.length === 1 ? 'term' : 'terms'}</span>
+        </div>
+        {visible.length === 0 ? <StateMessage state="empty" title={concepts.length ? 'No matching terms' : 'No terms yet'}
+          action={concepts.length ? <button className="text-button" onClick={() => { setQuery(''); setCategory(''); setStatus('active') }}>Clear filters</button> : undefined} /> :
+          <table className="catalog-table">
+            <thead><tr><th>Term</th><th>Category</th><th>Unit</th><th>Available in</th><th><span className="visually-hidden">Actions</span></th></tr></thead>
+            <tbody>{visible.map(item => <tr key={item.id}>
+              <th scope="row">{item.display_label}{item.terminology_code && <small>{sources[item.fact_type]} · {item.terminology_code}</small>}</th>
+              <td>{categories[item.fact_type]}</td><td>{item.fixed_unit ?? '—'}</td>
+              <td>{!item.active ? 'Retired' : item.screening_supported ? 'Patients and trials' : 'Patients only'}</td>
+              <td><button className="text-button" aria-label={`${item.active ? 'Edit' : 'Restore'} ${item.display_label}`} onClick={() => setEditor(item)}>{item.active ? 'Edit' : 'Restore'}</button></td>
+            </tr>)}</tbody>
+          </table>}
+      </>}
+    {editor && <TermEditor term={editor === 'new' ? null : editor} initialCategory={category || 'condition'} initialName={visible.length ? '' : query.trim().slice(0, 120)} onClose={() => setEditor(null)} onSaved={saved} />}
   </section>
 }

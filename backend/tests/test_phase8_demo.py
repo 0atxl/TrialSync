@@ -149,7 +149,7 @@ def test_generated_demo_pdf_is_machine_readable_and_synthetic() -> None:
         build_text_pdf("Patient name: Synthetic PDF Rowan\nDate of birth: 1986-04-18\nHbA1c: 7.8 %")
     )
 
-    assert extracted.quality["extractor"] == "pypdf-6.15.0"
+    assert extracted.quality["extractor"] == "pypdf-6.21.4"
     assert "Synthetic PDF Rowan" in extracted.pages[0]["text"]
 
 

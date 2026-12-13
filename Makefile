@@ -1,9 +1,5 @@
 .PHONY: verify verify-backend verify-frontend evaluate seed test-e2e audit
 
-# Data Designer 0.8.0 and the checked 0.9.1 release cap cryptography at 49.
-# See agent-docs/dependency-security-exceptions.md for the bounded exception.
-PYTHON_AUDIT_IGNORES := --ignore-vuln PYSEC-2026-3552
-
 verify: verify-backend verify-frontend
 
 verify-backend:
@@ -32,5 +28,5 @@ test-e2e:
 	npm --prefix web run test:e2e
 
 audit:
-	backend/.venv/bin/pip-audit --local $(PYTHON_AUDIT_IGNORES)
+	backend/.venv/bin/pip-audit --local
 	npm --prefix web audit --audit-level=moderate

@@ -408,8 +408,7 @@ make audit
 `make verify-backend` and `make verify-frontend` provide narrower full-suite gates.
 `make audit` checks installed Python packages and the locked npm tree against current
 advisory data, so it requires network access.
-
-See [dependency exceptions](agent-docs/dependency-security-exceptions.md) for the bounded audit exception.
+See [dependency exceptions](agent-docs/dependency-security-exceptions.md) for the current audit policy.
 
 The backend import is intentionally side-effect free: it does not connect to PostgreSQL, create tables, or load models. Schema changes are made only through Alembic.
 

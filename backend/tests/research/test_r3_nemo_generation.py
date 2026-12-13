@@ -210,7 +210,7 @@ def test_complete_tiny_generation_writes_exact_contract_and_reports(
     assert report["rejected_enrollments"] == 0
     assert report["unfilled_requested_enrollments"] == 0
     assert report["acceptance_strategy"] == "single_pass_designed_eligible_no_resampling"
-    assert report["data_designer_version"] == DATA_DESIGNER_VERSION == "0.8.0"
+    assert report["data_designer_version"] == DATA_DESIGNER_VERSION == "1.2.0"
     assert report["dataset_contract_version"] == DATASET_CONTRACT_VERSION
     assert report["generation_run_id"].startswith("r3-run-")
     assert datetime.fromisoformat(report["generated_at_utc"]).tzinfo is not None
